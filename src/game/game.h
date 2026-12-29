@@ -9,9 +9,12 @@
 #include "viewmodel.h"
 #include <functional>
 
+enum Act { A_FWD, A_LEFT, A_BACK, A_RIGHT, A_RUN, A_JUMP, A_DUCK, A_RELOAD, A_MELEE, A_NADE, A_USE, A_LIGHT, A_MAP, A_COUNT };
+struct ActInfo { const wchar_t* name; int key; }; extern const ActInfo ACTS[A_COUNT]; std::wstring keyName(int vk);
 struct Settings {
     float sens = 1, volume = .8f, music = .6f, fov = 90, scale = 1; int hrtf = 1, fullscreen = 1; int best = 0, bestWave = 0;
-    int mission = 0, scrap = 0, owned = 1, armor = 0, done = 0, levels[W_COUNT]{}; // Spielstand der Kampagne
+    int reach = 0, mission = 0, scrap = 0, owned = 1, armor = 0, done = 0, levels[W_COUNT]{}; // Spielstand der Kampagne
+    int diff = 1, view = 2, detail = 2, tex = 1, vsync = 1, keys[A_COUNT]; Settings() { for (int i = 0; i < A_COUNT; i++) keys[i] = ACTS[i].key; }
     void load(); void save() const;
 };
 struct Weapon {
@@ -19,15 +22,18 @@ struct Weapon {
     bool owned = false; int ammo = 0, reserve = 0, level = 0;
 };
 struct Objective {
-    enum Type { Collect, Hold, Survive, Hunt, Destroy, Reach } type; std::wstring text;
-    std::vector<World::Place> spots; int need = 1; float time = 0; std::wstring action; // Hunt: need Kolosse, Hold/Survive: time Sekunden
+    enum Type { Collect, Hold, Survive, Hunt, Destroy, Reach, Break } type; std::wstring text; std::string where; // Ortsname, siehe Game::places
+     int need = 1; float time = 0; std::wstring action, after; const char* item = nullptr; float itemScale = 1; std::vector<World::Place> spots; // Hunt: need Kolosse, Hold/Survive: time Sekunden
     std::vector<char> got; int have = 0; float t = 0;
 };
-struct Mission { std::wstring name, radio; float day; int level, crowd; int reward; std::vector<Objective> goals; };
+struct Npc { std::string where; int model; std::wstring name; vec3 tone; };
+struct Mission { std::wstring name, radio; float day; int level, crowd, reward; std::vector<Objective> goals; int chapter = 1, map = 0, special = -1; std::string start; float startYaw = 0; int civ = 0; std::vector<Npc> npcs; }; // special 0..5: Ablauf an Pier 9
+constexpr int PIER = 2, MISSIONS = 18, CHAPTERS = 7; struct Chapter { const wchar_t* name; const wchar_t* place; const wchar_t* story; }; extern const Chapter CHAP[CHAPTERS + 1];
 
 class Game {
 public:
-    enum class State { Menu, Play, Shop, Pause, Options, Dead, Win };
+    struct MapRect { float x0, z0, x1, z1; int kind; };
+    enum class State { Menu, Play, Shop, Pause, Options, Dead, Win, Map, Brief, Pick };
     void init(Platform& p, Renderer& r, SpatialAudio& a, Ui& ui);
     void frame(float dt);
     bool quit = false, bot = false, headless = false; // bot: Selbsttest spielt automatisch
@@ -41,7 +47,7 @@ public:
     void debugWeapon(int w) { wp_[w].owned = true; if (!wp_[w].ammo) wp_[w].ammo = wp_[w].mag; wp_[w].reserve = wp_[w].reserveMax; cur_ = w; swapT_ = 0; reload_ = -1; }
     void debugGoal() { nextGoal(); }
     void debugShop(int sel) { shopSel_ = sel; }
-    int mission() const { return mi_; } int goal() const { return goal_; } vec3 playerPos() const { return pos_; } const World& world() const { return world_; }
+    int mission() const { return mi_; } int goal() const { return goal_; } vec3 playerPos() const { return pos_; } World& world() { return world_; } bool driving() const { return drive_ >= 0; } void debugMap() { openMap(); } void debugPage(int p) { page_ = p; } int debugCar() const { return nearCar(); } const Mission& missionAt(int m) const { return missions_[m]; }
     std::string stats() const; float dayTest = -1; bool freeze = false; std::function<void(Scene&, const mat4&)> debugDraw;
     Zombies zombies; ViewModel vm; Settings set; float botGod = 0; void setMap(int m) { loadMap(m); }
 private:
@@ -49,10 +55,12 @@ private:
     struct Rocket { vec3 pos, vel; float t; };
     struct Casing { vec3 pos, vel; float t, a, spin; bool shell; };
     struct Turret { vec3 pos; float yaw, cd, flash; int ammo; };
+    std::vector<World::Place> places(const std::string& n) const; bool spawnPoint(float lo, float hi, vec3& out, bool hidden = true); void populate(float dt); void cars(float dt); void driveCar(float dt); void exitCar(); void openMap(); void drawMap(); void brief(); void pick(); void options(); int sp() const { return mi_ >= 0 ? missions_[mi_].special : -1; }
+    int drive_ = -1, carNear_ = -1, page_ = 0, bind_ = -1, broke_ = 0; float carV_ = 0, carSteer_ = 0, popT_ = 0, briefT_ = 0, mapZoom_ = 1; vec2 mapPan_; std::vector<vec3> route_; vec3 routeTo_; std::vector<int> npcs_; VoiceId vCar_ = 0; float frameDt_ = 0, alarmT_ = 0, plumeT_ = 0; vec3 droneTgt_; int mapFor_ = -1; std::vector<MapRect> mapRects_; vec3 spot(float minD); int nearCar() const; int bestGun() const; std::wstring useKeyName() const { return keyName(set.keys[A_USE]); }
     void loadSounds(); void buildMeshes(); void buildMissions(); void resetRun();
     void updatePlayer(float dt); void updateWeapon(float dt); void fire(); void melee(); void updateWaves(float dt); void updateMission(float dt); void updatePickups(); void updateDrone(float dt); void updateWorldFx(float dt);
     void spawnGroup(int n, int level, float runners, float minDist); void wander(int n, int level); void nextGoal(); void finishMission(); void saveProgress(); bool inReach(vec3 p) const; bool useKey(vec3 p, float r, const std::wstring& txt, float hold, float dt);
-    void explode(vec3 p, float radius = 7.5f, float dmg = 330); void hitZombie(int i, float dmg, bool head, vec3 dir, vec3 at, float force); void killZombie(int i, bool head, vec3 dir, float force);
+    void explode(vec3 p, float radius = 7.5f, float dmg = 330); void hitZombie(int i, float dmg, bool head, vec3 dir, vec3 at, float force); void killZombie(int i, bool head, vec3 dir, float force, vec3 at);
     void damage(float d, vec3 from); void botInput(float dt); void particle(const Particle& p) { if (parts_.size() < 2600) parts_.push_back(p); }
     void burst(vec3 p, vec3 n, int kind); void buildScene(float dt); void hud(); void menus(); void shop(); void buy(int k); int price(int k) const; bool has(int k) const;
     bool button(float x, float y, float w, const std::wstring& s, bool enabled = true); void slider(float x, float y, float w, const std::wstring& s, float& v, float lo, float hi, const std::wstring& val);
@@ -78,10 +86,10 @@ private:
     float flashT_ = 6, lightning_ = 0, thunderT_ = -1, shake_ = 0, beam_ = 0, dawn_ = 0, day_ = 1, combat_ = 0; std::wstring msg_, msg2_; float msgT_ = 0; std::vector<Particle> parts_; std::vector<std::pair<std::wstring, float>> pops_;
     bool debug_ = false; float fps_ = 60, hitGrace_ = 0; bool click_ = false; bool botBack_ = false; int botStrafe_ = 1, botBuy_ = -1; float botT_ = 0, botFlow_ = 0, botStuck_ = 0; vec3 botLast_;
     GpuMesh mDrone_, mRotor_, mCrate_, mTurB_, mTurH_, mCase_, mShell_, mBoat_, mRocket_; std::map<int, std::pair<GpuMesh, GpuMesh>> carMesh_; float smokeT_ = 0;
-    Sound sGun_[4][3], sBoom_, sGrowl_[8], sAtk_[4], sDeath_[5], sScream_, sStep_[4], sWet_[4], sClick_, sDry_, sHit_[3], sHurt_, sPick_, sHorn_, sThunder_[2], sHeart_, sHum_, sDrone_, sRain_, sWaves_, sPad_, sPulse_, sSwish_, sRadio_;
+    Sound sGun_[W_COUNT + 1][3], sBoom_, sGrowl_[8], sAtk_[4], sDeath_[5], sScream_, sStep_[4], sWet_[4], sClick_, sDry_, sHit_[3], sHurt_, sPick_, sHorn_, sThunder_[2], sHeart_, sHum_, sDrone_, sRain_, sWaves_, sPad_, sPulse_, sSwish_, sRadio_;
     VoiceId vRain_ = 0, vPad_ = 0, vPulse_ = 0, vHum_ = 0, vWaves_[2]{}, vDrone_ = 0, vBoat_ = 0; vec3 lisVel_;
 };
 std::wstring fmt(const wchar_t* f, ...);
 vec3 fwdOf(float yaw, float pitch);
 struct ShopItem { const wchar_t* name; const wchar_t* text; int cost; };
-constexpr int SHOP_N = 11; extern const ShopItem SHOP[SHOP_N]; // 0..4 Waffen, 5 Munition, 6 Verbessern, 7 Verband, 8 Weste, 9 Granaten, 10 Turm
+constexpr int S_AMMO = W_COUNT, S_UP = W_COUNT + 1, S_HEAL = W_COUNT + 2, S_VEST = W_COUNT + 3, S_NADE = W_COUNT + 4, S_TURRET = W_COUNT + 5, SHOP_N = W_COUNT + 6; extern const ShopItem SHOP[SHOP_N]; // erst die Waffen, dann Vorraete

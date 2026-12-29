@@ -99,7 +99,9 @@ void main(){
  float mud=smoothstep(.40,.72,fbm3(lp*4.3+s*.7)*.75+n2*.35+.16*smoothstep(.75,.0,lp.y));
  vec3 mudC=vec3(.115,.085,.055)*(.6+.7*n2),blood=mix(vec3(.060,.006,.005),vec3(.018,.004,.004),n2),q=vec3(ax,lp.yz);
  float hd=0.; // Hoehe fuer kleine Vertiefungen
- if(uKind==0){
+ if(vJ.w<-.5){ // gesunde Menschen
+  if(uKind==0){c*=vec3(1.02,.96,.92)*(.86+.18*n1);rough=.46;hd+=n3*.0005;}else if(uKind==1){c=mix(c,vec3(l),.55)*vJ.rgb*(1.05+.25*n1);rough=.82;hd+=n3*.0005;}else if(uKind==2){if(t.a<.42)discard;c*=.75+.4*vn3(vec3(lp.xz*420.,lp.y*30.));rough=.62;}else if(uKind==3)rough=.12;else rough=.4;
+ }else if(uKind==0){
   vec3 g=vec3(l)*vec3(1.10,1.0,.86);c=mix(c,g,.72)*(.40+.52*n1);c=mix(c,c*vec3(.72,.80,.70),smoothstep(.45,.7,vn3(lp*9.+s*2.)));c=mix(c,c*vec3(.75,.58,.66),smoothstep(.55,.75,fbm3(lp*12.+s*3.))*.8);
   float vein=pow(1.-abs(fbm3(lp*9.+s)*2.-.94),40.);c=mix(c,vec3(.07,.075,.09),vein*.55);
   float de=length((q-vec3(uEye.x,uEye.y-.004,uEye.z))*vec3(1.,1.15,.8));c*=1.-.72*smoothstep(.034,.013,de);c=mix(c,vec3(.13,.02,.018),.55*smoothstep(.0215,.014,de));
