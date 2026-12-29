@@ -1,5 +1,16 @@
 # Änderungen
 
+## 2.1.0 (29.12.2026)
+
+**Neu**
+- Online spielen ohne Router-Einstellung: Die Verbindung läuft über die Epic Online Services, ein Konto ist nicht nötig
+- Kurzer Code mit 8 Zeichen statt 20
+- Mitspieler sehen deine Internetadresse nicht mehr
+- Vor der ersten Verbindung fragt das Spiel nach deiner Zustimmung, Einzelheiten stehen in `NUTZUNG.txt`
+- Die direkte Verbindung gibt es weiter: von Hand umschaltbar und von selbst, wenn Epic beim Eröffnen nicht erreichbar ist
+
+**Hinweis:** Zum gemeinsamen Spielen brauchen alle Version 2.1.0.
+
 ## 2.0.1 (29.12.2026)
 
 **Behoben**

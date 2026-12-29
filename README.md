@@ -48,18 +48,25 @@ Alle Tasten in der Tabelle bis „Karte" lassen sich in den Einstellungen umlege
 
 ## Online spielen
 
-Einer eröffnet das Spiel und gibt den Code weiter, bis zu drei andere treten damit bei. Die Verbindung läuft direkt zwischen den Rechnern, ohne Server.
+Einer eröffnet das Spiel und gibt den kurzen Code weiter, bis zu drei andere treten damit bei. Die Verbindung läuft über die Epic Online Services: kein Konto, keine Router-Einstellung. Vor der ersten Verbindung fragt das Spiel nach deiner Zustimmung. Was dabei übertragen wird, steht in [NUTZUNG.txt](NUTZUNG.txt).
+
+Mitspieler sehen deine Internetadresse nicht. Alle brauchen dieselbe Version des Spiels.
+
+**Ohne Epic:** Mit „Verbindung: direkt" verbinden sich die Rechner ohne Server. Ist Epic beim Eröffnen nicht erreichbar, wechselt das Spiel von selbst dorthin. Dann gilt:
 
 - **Der Code enthält die Internetadresse des Gastgebers.** Gib ihn nur an Leute weiter, denen du vertraust.
 - Das Spiel versucht, den Anschluss am Router selbst freizugeben (UPnP). Erlaubt der Router das nicht, muss der angezeigte UDP-Port von Hand freigegeben werden. An manchen Anschlüssen ohne eigene IPv4-Adresse klappt es nur im selben Netz oder über ein VPN.
 - Windows fragt beim ersten Mal nach einer Freigabe in der Firewall.
-- Der Spielstand der Kampagne wird beim Gastgeber gespeichert.
+
+Der Spielstand der Kampagne wird beim Gastgeber gespeichert.
 
 ## Bauen
 
 Visual Studio Build Tools 2022 mit C++ installieren, dann:
 
     powershell -ExecutionPolicy Bypass -File build.ps1
+
+Das SDK der Epic Online Services gehört nicht zum Projekt. Ohne es entsteht eine Fassung nur mit direkter Verbindung. Mit eigenem Epic-Entwicklerkonto: `SDK` und `ThirdPartyNotices` aus dem C SDK nach `third_party/eos` legen und dort `keys.h` mit `EOS_PRODUCT`, `EOS_SANDBOX`, `EOS_DEPLOY`, `EOS_CLIENT` und `EOS_SECRET` anlegen.
 
 ## Aufbau
 
@@ -90,5 +97,6 @@ Visual Studio Build Tools 2022 mit C++ installieren, dann:
 - Schussgeräusche: Free Firearm Sound Library (CC0), bearbeitet
 - OpenAL Soft 1.25.2 (LGPL, als DLL eingebunden, Lizenz in `third_party/openal`)
 - OpenGL-Header der Khronos Group
+- Epic Online Services SDK 1.20.1.3 (Epic Games, nur in der fertigen ZIP; Hinweise in `Epic-Hinweise.txt`)
 
 Übrige Klänge und Musik erzeugt das Programm selbst.

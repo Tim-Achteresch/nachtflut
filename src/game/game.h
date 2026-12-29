@@ -16,6 +16,7 @@ struct Look { int body = 0, skin = 1, cloth = 0, glove = 0; }; constexpr int LOO
 struct Settings {
     std::wstring name; Look look;
     float sens = 1, volume = .8f, music = .6f, fov = 90, scale = 1; int hrtf = 1, fullscreen = 1; int best = 0, bestWave = 0;
+    int epic = 0; // Online ueber Epic: 0 noch nicht gefragt, 1 ja, 2 direkt
     int reach = 0, mission = 0, scrap = 0, owned = 1, armor = 0, done = 0, levels[W_COUNT]{}; // Spielstand der Kampagne
     int minimap = 1, diff = 1, view = 2, detail = 2, tex = 1, vsync = 1, keys[A_COUNT]; Settings() { for (int i = 0; i < A_COUNT; i++) keys[i] = ACTS[i].key; }
     void load(); void save() const;

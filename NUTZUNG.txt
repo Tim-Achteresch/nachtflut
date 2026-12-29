@@ -1,0 +1,48 @@
+NACHTFLUT - Nutzungsbedingungen und Datenschutzhinweis
+Stand: 29.12.2026
+
+1. Nutzung
+Du darfst das Spiel kostenlos herunterladen und privat spielen. Rechte an
+Bestandteilen von anderen bleiben bei diesen. Die mitgelieferte Datei
+EOSSDK-Win64-Shipping.dll gehört Epic Games und darf nur als Teil dieses
+Spiels genutzt werden. Du darfst sie nicht herauslösen, verändern oder die
+Online-Dienste stören.
+
+2. Keine Garantie, Haftung
+Das Spiel wird so bereitgestellt, wie es ist, ohne Garantie. Für die Epic
+Online Services und das zugehörige SDK sind Zusicherungen, Gewährleistungen,
+Bedingungen und jede Haftung von Epic Games, seinen Lizenzgebern und
+verbundenen Unternehmen ausdrücklich ausgeschlossen, soweit das Gesetz es
+erlaubt. Rechte, die dir gesetzlich zustehen, bleiben unberührt.
+
+The Epic Online Services and the EOS SDK are provided "as is" and "as
+available". To the extent permitted by law, all representations, warranties,
+conditions and liabilities of Epic Games, its licensors and affiliates
+related to them are expressly disclaimed.
+
+3. Online spielen und Daten
+Ohne Online-Spiel verbindet sich NACHTFLUT nicht mit dem Internet.
+
+Über Epic (nur nach deiner Zustimmung im Spiel):
+- Epic Games erhält deine Internetadresse, eine zufällige Kennung für diesen
+  PC und technische Angaben zur Verbindung. Ein Epic-Konto ist nicht nötig.
+  Deinen Spielernamen übergibt das Spiel nicht für die Anmeldung.
+- Die Spieldaten laufen über Server von Epic. Darin stehen Spielername,
+  Aussehen der Figur und das Geschehen im Spiel. Mitspieler erhalten diese
+  Daten, aber nicht deine Internetadresse.
+- Es gilt die Datenschutzerklärung von Epic Games:
+  https://www.epicgames.com/site/privacypolicy
+
+Direkt, ohne Epic:
+- Die Rechner verbinden sich ohne Server. Mitspieler sehen gegenseitig ihre
+  Internetadressen, und der Code des Gastgebers enthält seine Adresse.
+
+Der Entwickler betreibt keinen eigenen Server und erhält keine Daten.
+Einstellungen und Spielstand bleiben auf deinem PC.
+
+4. Zustimmung ändern
+Im Spiel unter "Online spielen" kannst du auf "Verbindung: direkt" umstellen.
+Dann verbindet sich das Spiel nicht mehr mit Epic.
+
+5. Fragen
+https://github.com/Tim-Achteresch/nachtflut/issues

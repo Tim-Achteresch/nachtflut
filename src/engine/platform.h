@@ -16,7 +16,7 @@ class Platform {
 public:
     bool create(const wchar_t* title, int w, int h, bool hidden);
     bool pump();                       // false = Fenster wurde geschlossen
-    void swap();
+    void swap(); void hide() { ShowWindow(hwnd_, SW_HIDE); }
     void captureMouse(bool on);
     void setFullscreen(bool on);
     void setVsync(bool on);

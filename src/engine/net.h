@@ -1,4 +1,4 @@
-// Direkte Verbindung zwischen bis zu vier Spielern ueber UDP, ohne Server. Der Code enthaelt Adresse, Port und Schluessel.
+// Verbindung zwischen bis zu vier Spielern. Ueber Epic: kurzer Code, Pakete ueber Epics Server. Direkt: UDP ohne Server, der Code enthaelt Adresse, Port und Schluessel.
 #pragma once
 #include "math.h"
 #include <atomic>
@@ -28,11 +28,13 @@ struct NetAddr { uint32_t ip = 0; uint16_t port = 0; bool operator==(const NetAd
 
 class Net {
 public:
-    enum Role { Off, Host, Guest }; enum Status { Idle, Searching, Connected, Lost, Full, Wrong };
+    enum Role { Off, Host, Guest }; enum Status { Idle, Searching, Connected, Lost, Full, Wrong, NoGame, NoEpic };
     static constexpr int MAXP = 4; static constexpr uint16_t PROTO = 1;
     ~Net() { stop(); }
-    bool host(bool local);                                  // local: nur dieser Rechner (Test)
+    bool host(bool local, bool epic);                       // local: nur dieser Rechner (Test); antwortet Epic nicht, geht es direkt weiter
     bool join(const std::wstring& code, bool local);        // false: Code ungueltig
+    static bool epicCode(const std::wstring& code);         // kurzer Code, braucht Epic
+    void tick(double now);                                  // jeden Frame, auch ohne Verbindung
     void stop();
     void send(int peer, const NetWriter& m);                // kommt sicher und in Reihenfolge an
     void fast(int peer, const NetWriter& m);                // sofort, darf verloren gehen
@@ -40,14 +42,14 @@ public:
     void poll(double now, const std::function<void(int, NetReader&)>& msg, const std::function<void(int)>& left);
     void flush(double now);
     void drop(int peer);
-    Role role = Off; Status status = Idle; int me = 0; std::wstring code; float testLoss = 0;
+    Role role = Off; Status status = Idle; int me = 0; std::wstring code; float testLoss = 0; bool testNoLan = false;
     bool on(int i) const { return peer_[i].on; } int peers() const { int n = 0; for (auto& p : peer_) n += p.on; return n; }
     std::wstring routerText() const;                        // Stand der Portfreigabe fuer die Anzeige
 private:
     struct Out { uint16_t seq; double t; std::vector<uint8_t> d; };
     struct Peer { bool on = false; NetAddr a; uint32_t token = 0; uint16_t next = 1, in = 0; std::deque<Out> q; double last = 0, sent = 0; bool ackDue = false; } peer_[MAXP]; // beim Gast ist 0 der Gastgeber
     struct Mapping { std::atomic<int> state{0}; std::atomic<uint32_t> ip{0}; std::atomic<bool> quit{false}; }; std::shared_ptr<Mapping> map_; // 0 laeuft, 1 frei, 2 kein Router, 3 Anschluss ohne eigene Adresse
-    uint64_t s_ = ~0ull; NetAddr lan_; uint16_t port_ = 0, key_ = 0; uint32_t token_ = 0; std::vector<NetAddr> cand_; double helloT_ = 0, start_ = 0; bool local_ = false, wsa_ = false;
-    bool open(uint16_t port, bool local); void raw(const NetAddr& a, const std::vector<uint8_t>& d); std::vector<uint8_t> head(uint8_t kind, uint32_t token, uint16_t ack, uint8_t extra) const; void makeCode();
+    uint64_t s_ = ~0ull; NetAddr lan_; uint16_t port_ = 0, key_ = 0; uint32_t token_ = 0; std::vector<NetAddr> cand_; double helloT_ = 0, start_ = 0; bool local_ = false, wsa_ = false, eos_ = false, epicFailed_ = false;
+    bool open(uint16_t port, bool local); bool hostDirect(bool local); int receive(uint8_t* buf, size_t cap, NetAddr& from); void raw(const NetAddr& a, const std::vector<uint8_t>& d); std::vector<uint8_t> head(uint8_t kind, uint32_t token, uint16_t ack, uint8_t extra) const; void makeCode();
 };
 std::wstring clipboardText(); void setClipboard(const std::wstring& s);
