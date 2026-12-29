@@ -185,6 +185,8 @@ void main(){
  }else if(m>=32&&m<=45){c*=.72+.5*mid;if(m>=34&&m<=36||m==40||m==44||m==45)c*=1.-.35*smoothstep(.5,.9,vn2(vec2(q.x*2.1,q.y*.22)));if(m==41)metal=.45;if(m==40)c*=1.35;
  }else if(m==46){float d=.8*smoothstep(.40,1.05,fbm3(lp*vec3(3.,5.,3.))+.45*smoothstep(.9,.1,lp.y));if(c.b<.045&&c.g>.05){float k=fbm3(lp*1.5+2.),k2=fbm3(lp*1.9+17.);c=mix(c,vec3(.075,.050,.026),smoothstep(.50,.53,k));c=mix(c,vec3(.018,.022,.014),smoothstep(.56,.58,k2));}c=mix(c*(.85+.2*mid),vec3(.10,.085,.065),d*.55);float ru=smoothstep(.67,.79,fbm3(lp*4.3+9.));c=mix(c,vec3(.10,.035,.012),ru);rough=mix(mix(.22,.62,d),.9,ru);metal=.25*(1.-ru)*(1.-d);
  }else if(m==47){vec2 g=vec2(2.6,3.2),id=floor(q/g),f=fract(q/g);float w=step(.14,f.x)*step(f.x,.86)*step(.22,f.y)*step(f.y,.84)*step(abs(ln.y),.5);float h=h21(id+floor(c.xy*90.));float br=step(.80,h),mu=step(abs(f.x-.5),.02);vec3 wc=mix(vec3(.018,.024,.030),vec3(.004),br);c=mix(c*(.7+.5*mid)*(1.-.3*smoothstep(.4,.9,vn2(vec2(q.x*1.7,q.y*.15)))),wc,w*(1.-mu));rough=mix(.85,mix(.10,.8,br),w);float lit=step(.965,h21(id*1.7+floor(c.zx*70.)))*w*(1.-post.w);e=lit*vec3(.9,.55,.24)*.5;
+ }else if(m==50){float fl=vn3(lp*520.);c*=.93+.14*fl;rough=.13+.04*fl;metal=.12;
+ }else if(m==49){vec3 an=abs(ln);vec2 k=(an.y>an.x&&an.y>an.z?lp.xz:an.x>an.z?lp.zy:lp.xy)*95.;vec2 id=floor(k),f=fract(k);float w=step(2.,mod(id.x+id.y,4.));float th=w>.5?f.y:f.x,sh=.55+.45*sin(th*3.1416);float fa=smoothstep(14.,5.,dist);c=mix(vec3(.020,.021,.023),mix(vec3(.010),vec3(.050,.052,.056),w)*sh,fa);rough=mix(.30,mix(.22,.40,w),fa);metal=.15;
  }else if(m==48){c*=(.86+.18*vn3(lp*vec3(90.,140.,90.)))*(.78+.4*fbm3(lp*1.3));rough=.8;
  }else if(m==26){c=vec3(.105,.130,.128);rough=.07+.35*smoothstep(.45,.7,mid);c+=vec3(.05,.045,.035)*smoothstep(.45,.7,mid);
  }else if(m==27){c*=.85+.3*vn3(lp*40.);rough=.52+.12*vn3(lp*900.);float ed=step(.1,vI.w);c=mix(c,c*1.7+.008,ed*.5);
@@ -198,8 +200,8 @@ void main(){
  }else if(m==10){e=vec3(.15,1.,.8)*7.*vI.y;c=vec3(.02);
  }else if(m==11){vec2 w=vW.xz;float ep=.12;
   #define W(p) (fbm2(p*.35+vec2(t*.22,t*.13))*.9+fbm2(p*1.3-vec2(t*.4,-t*.2))*.16)
-  float a=W(w);vec2 g=vec2(W(w+vec2(ep,0))-a,W(w+vec2(0,ep))-a)/ep;n=normalize(vec3(-g.x*.55,1,-g.y*.55)*vec3(exp(-dist*.012),1,exp(-dist*.012)));
-  c=vec3(.004,.010,.012);rough=.07;float gl=smoothstep(.62,.8,fbm2(w*.22+t*.05))*smoothstep(.55,.9,vn2(w*3.+t*.3));e=vec3(.01,.30,.24)*gl*.55;
+  float a=W(w);vec2 g=vec2(W(w+vec2(ep,0))-a,W(w+vec2(0,ep))-a)/ep;float wf=mix(.55,.26,post.w)*exp(-dist*.028);n=normalize(vec3(-g.x*wf,1,-g.y*wf));
+  c=mix(vec3(.004,.010,.012),vec3(.020,.045,.050),post.w);rough=.07+.20*(1.-exp(-dist*.02));float gl=smoothstep(.62,.8,fbm2(w*.22+t*.05))*smoothstep(.55,.9,vn2(w*3.+t*.3));e=vec3(.01,.30,.24)*gl*.55;
  }else if(m==12){vec2 id=floor(q/vec2(.55,.7));vec2 f=abs(fract(q/vec2(.55,.7))-.5);float fr=step(.43,max(f.x,f.y));
   float lit=step(.93,h21(id+floor(vW.xz*.05)))*(1.-post.w);e=(1.-fr)*lit*vec3(.8,.5,.22)*.5;c=mix(vec3(.012),vec3(.05),fr);rough=mix(.12,.6,fr);
  }else if(m==13){float s=step(.5,fract((q.x+q.y)*2.2));c=mix(vec3(.02),vec3(.52,.33,.02),s)*(.5+.7*mid);rough=.5;
@@ -288,7 +290,7 @@ in vec2 uv;out vec4 o;layout(binding=0) uniform sampler2D tH;layout(binding=1) u
 void main(){
  vec3 c=texture(tH,uv).rgb;float z=texture(tD,uv).r;vec3 p=worldAt(uv,z),V=p-camPos.xyz;float dist=length(V);V/=dist;vec4 N=texture(tN,uv);
  if(z<1.&&N.w<=.42){ // Spiegelung im Bildraum
-  vec3 n=normalize(N.xyz),R=reflect(V,n);R.y=abs(R.y);float F=.03+.97*pow(1.-max(dot(n,-V),0.),5.);vec3 rc=sky(R,false);if(p.z<44.&&atmo.x<.1)rc*=mix(.30,1.,smoothstep(.10,.42,R.y));
+  vec3 n=normalize(N.xyz),R=reflect(V,n);R.y=abs(R.y);float F=.03+.97*pow(1.-max(dot(normalize(n+vec3(0,max(n.y,0.)*1.5,0)),-V),0.),5.);vec3 rc=sky(R,false);if(p.z<44.&&atmo.x<.1)rc*=mix(.30,1.,smoothstep(.10,.42,R.y));
   float st=.18,l=st*(.3+ign(gl_FragCoord.xy));float hit=0.;vec2 hu=vec2(0);
   for(int i=0;i<44;i++){vec3 q=p+n*.03+R*l;vec4 s=viewProj*vec4(q,1);if(s.w<.05)break;vec3 k=s.xyz/s.w*.5+.5;if(any(lessThan(k.xy,vec2(0)))||any(greaterThan(k.xy,vec2(1))))break;
    float w=length(worldAt(k.xy,texture(tD,k.xy).r)-camPos.xyz),dq=length(q-camPos.xyz);
@@ -359,10 +361,15 @@ void main(){vec2 p=1./vec2(textureSize(t,0));vec3 c=texture(t,uv).rgb;float m=do
  o=vec4(lb<lo||lb>hi?a:b,1);}
 )";
 static const char* UI_VS = R"(
-layout(location=0) in vec2 aP;layout(location=1) in vec2 aU;layout(location=2) in vec4 aC;out vec2 vU;out vec4 vC;uniform vec2 uSize;
-void main(){vU=aU;vC=aC;gl_Position=vec4(aP.x/uSize.x*2.-1.,1.-aP.y/uSize.y*2.,0,1);}
+layout(location=0) in vec2 aP;layout(location=1) in vec2 aU;layout(location=2) in vec4 aC;layout(location=3) in vec4 aK;layout(location=4) in vec2 aL;layout(location=5) in vec3 aQ;out vec2 vU,vL,vP;out vec4 vC;flat out vec4 vK;flat out vec3 vQ;uniform vec2 uSize;
+void main(){vU=aU;vC=aC;vK=aK;vL=aL;vQ=aQ;vP=aP;gl_Position=vec4(aP.x/uSize.x*2.-1.,1.-aP.y/uSize.y*2.,0,1);}
 )";
 static const char* UI_FS = R"(
-in vec2 vU;in vec4 vC;out vec4 o;layout(binding=0) uniform sampler2D t;void main(){float a=vU.x<0.?1.:texture(t,vU).r;o=vec4(vC.rgb,vC.a*a);}
+in vec2 vU,vL,vP;in vec4 vC;flat in vec4 vK;flat in vec3 vQ;out vec4 o;layout(binding=0) uniform sampler2D t;layout(binding=1) uniform sampler2D tI;
+// vK: halbe Breite, halbe Hoehe, Eckradius, Rand (>0 Strichstaerke, <0 weicher Schatten). vK.x=0: Schrift oder Flaeche. vQ: Kreisausschnitt
+void main(){vec4 c=vC;if(vK.x<=0.){if(vU.x>=0.)c.a*=texture(t,vU).r;}else{if(vU.x>=0.)c*=vec4(texture(tI,vU).rgb,1.);
+ vec2 q=abs(vL)-vK.xy+vK.z;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-vK.z;if(vK.w>0.)d=abs(d+vK.w*.5)-vK.w*.5;
+ if(vK.w<0.){float s=clamp(.5-d/(-2.*vK.w),0.,1.);c.a*=s*s*(3.-2.*s);}else c.a*=clamp(.5-d,0.,1.);}
+ if(vQ.z>0.)c.a*=clamp(.5-(length(vP-vQ.xy)-vQ.z),0.,1.);o=c;}
 )";
 }

@@ -142,6 +142,11 @@ Buf hum() {
     for (size_t i = 0; i < b.size(); i++) { float s = float(i) / RATE, put = powf(.5f + .5f * sinf(s * 2 * PI * 22), 3); f.run(nz(r), 500, 1); g.run(nz(r), 1800, 2); b[i] = sinf(s * 2 * PI * 50) * .5f + sinf(s * 2 * PI * 100) * .35f + sinf(s * 2 * PI * 150) * .15f + put * f.lp * 1.3f + g.bp * put * .15f; }
     normalizeTo(b, .6f); return seamless(b, 1, .5f);
 }
+Buf engine() { // Zuendfolge eines Sechszylinders: Grundton 60 Hz, tiefe Huellkurve je Umdrehung, etwas Ansauggeraeusch
+    Rng r(12); Buf b = make(4.0f); Svf f, g; float ph = 0;
+    for (size_t i = 0; i < b.size(); i++) { float s = float(i) / RATE; ph = fmodf(ph + 60.f * (1 + .004f * sinf(s * 2 * PI * 7)) / RATE, 1); float cyl = floorf(fmodf(s * 60, 6)), a = .82f + .18f * sinf(cyl * 2.3f), t = (powf(1 - ph, 2.2f) * 2 - .62f) * a; float w = t + .35f * sinf(2 * PI * ph * 2 + .6f) + .22f * sinf(2 * PI * ph * 3) + .10f * sinf(2 * PI * ph * 5); f.run(w + nz(r) * .10f, 1300, .9f); g.run(nz(r), 700, 1.2f); b[i] = tanhf(f.lp * 1.4f) + g.bp * .06f * (1 - ph); }
+    normalizeTo(b, .6f); return seamless(b, 1, .5f);
+}
 Buf drone() {
     Rng r(18); Buf b = make(3.4f); Svf f; float p[4]{};
     for (size_t i = 0; i < b.size(); i++) { float s = float(i) / RATE, v = 0; for (int k = 0; k < 4; k++) { p[k] = fmodf(p[k] + (148 + k * 3.7f + 2 * sinf(s * (2 + k))) / RATE, 1); v += p[k] * 2 - 1; } f.run(v * .4f + nz(r) * .4f, 1700, 1); b[i] = f.lp; }

@@ -31,7 +31,7 @@ public:
     void netStep(float dt, const World& w, vec3 cam, ZombieEvents& ev, Rng& rng); // beim Gast: nur anzeigen, was der Gastgeber meldet
     int find(uint16_t id) const { for (int i = 0; i < (int)list.size(); i++) if (list[i].id == id) return i; return -1; }
     void draw(Scene& s) const;
-    void kill(Zombie& z, vec3 dir, float force, bool head, vec3 at); float hpMul = 1;
+    void kill(Zombie& z, vec3 dir, float force, bool head, vec3 at); float hpMul = 1; bool frozen = false;
     void alert(vec3 p, float radius) { for (auto& z : list) if (z.idle && length(z.pos - p) < radius) z.idle = false; }
     // Trefferpruefung: Index oder -1, head = Kopftreffer
     int raycast(vec3 o, vec3 d, float maxT, float& t, bool& head) const;

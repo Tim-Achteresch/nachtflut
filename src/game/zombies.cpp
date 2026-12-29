@@ -90,7 +90,7 @@ void Zombies::update(float dt, const World& w, const std::vector<Prey>& T, Zombi
     for (int i = 0; i < (int)list.size(); i++) if (!list[i].dead) { int c = cid(list[i].pos); if (cell[c].empty()) used.push_back(c); cell[c].push_back(i); }
     int corpses = 0;
     for (int i = 0; i < (int)list.size(); i++) {
-        Zombie& z = list[i]; z.flash = std::max(0.f, z.flash - dt * 7); z.stagger = std::max(0.f, z.stagger - dt * 2.4f); z.boost = std::max(0.f, z.boost - dt);
+        Zombie& z = list[i]; z.flash = std::max(0.f, z.flash - dt * 7); z.stagger = std::max(0.f, z.stagger - dt * 2.4f); z.boost = std::max(0.f, z.boost - dt); if (frozen && !z.dead && z.human != 2) { z.vel = {}; pose(z); continue; }
         int tk = 0; float td = 1e9f; for (int k = 0; k < (int)T.size(); k++) { float d = length(z.pos - T[k].pos) + (T[k].alive ? 0 : 1e6f); if (d < td) { td = d; tk = k; } } vec3 pl = T[tk].pos; bool alive = T[tk].alive; float dist = length(z.pos - T[0].pos); z.lod = dist < 9 ? 0 : dist < 24 ? 1 : 2;
         if (z.dead) { corpses++; ragStep(z, dt, w);
             if (z.infect > 0 && (z.infect -= dt) <= 0) { z.dead = false; z.human = 0; z.rise = 1; z.hp = z.maxHp = 60 * hpMul; z.speed = rng.range(3.4f, 5.f); z.dead_t = 0; z.vel = {}; z.aware = 1; z.idle = false; z.fear = 0; ev.sounds.push_back({i, 2 + 4}); } continue; }

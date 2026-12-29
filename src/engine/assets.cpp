@@ -65,15 +65,17 @@ static bool readCache(const std::wstring& n, CTex& t, int skip) {
     for (uint32_t l = 0; ok && l < hd[4]; l++) { size_t z = lvSize(t.fmt, w, h); if ((int)l < skip && l + 1 < hd[4]) fseek(f, (long)z, SEEK_CUR); else { if (t.lv.empty()) { t.w = w; t.h = h; } std::vector<uint8_t> d(z); ok = fread(d.data(), 1, z, f) == z; t.lv.push_back(std::move(d)); } w = std::max(1u, w / 2); h = std::max(1u, h / 2); }
     fclose(f); if (!ok) t = {}; return ok;
 }
+extern std::function<void(bool)> onTexture;
 static bool compressed(const std::string& file, bool srgb, int size, CTex& out) {
-    std::wstring cn = cacheFile(file, size); if (readCache(cn, out, gSkip)) return true;
+    std::wstring cn = cacheFile(file, size); if (readCache(cn, out, gSkip)) { if (onTexture) onTexture(false); return true; }
     int w, h; std::vector<uint8_t> px; if (!fetchImage(file, w, h, px)) return false; if (size && (w != size || h != size) && !decodeImage(file, w, h, px, size)) return false;
     bool alpha = false; for (size_t i = 3; i < px.size() && !alpha; i += 4) alpha = px[i] < 250; uint32_t fmt = isNormal(file) ? 0x8DBD : srgb ? (alpha ? 0x8C4F : 0x8C4C) : 0x83F0; int n = mips(w, h);
     GLuint a, b; glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glPixelStorei(GL_PACK_ALIGNMENT, 1); glCreateTextures(GL_TEXTURE_2D, 1, &a); glTextureStorage2D(a, n, srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8, w, h); glTextureSubImage2D(a, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); glGenerateTextureMipmap(a);
     glCreateTextures(GL_TEXTURE_2D, 1, &b); glTextureStorage2D(b, n, fmt, w, h); FILE* f = _wfopen((cn + L".tmp").c_str(), L"wb"); uint32_t hd[5] = {0x3158544E, (uint32_t)w, (uint32_t)h, fmt, (uint32_t)n}; bool ok = f && fwrite(hd, 4, 5, f) == 5; uint32_t W = w, H = h;
     for (int l = 0; l < n; l++) { std::vector<uint8_t> q((size_t)W * H * 4), d(lvSize(fmt, W, H)); glGetTextureImage(a, l, GL_RGBA, GL_UNSIGNED_BYTE, (GLsizei)q.size(), q.data()); glTextureSubImage2D(b, l, 0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, q.data()); glGetCompressedTextureImage(b, l, (GLsizei)d.size(), d.data()); if (ok) ok = fwrite(d.data(), 1, d.size(), f) == d.size(); if (l >= gSkip || l == n - 1) { if (out.lv.empty()) { out.w = W; out.h = H; } out.lv.push_back(std::move(d)); } W = std::max(1u, W / 2); H = std::max(1u, H / 2); }
-    out.fmt = fmt; if (f) fclose(f); if (ok) MoveFileExW((cn + L".tmp").c_str(), cn.c_str(), MOVEFILE_REPLACE_EXISTING); glDeleteTextures(1, &a); glDeleteTextures(1, &b); return true;
+    out.fmt = fmt; if (f) fclose(f); if (ok) MoveFileExW((cn + L".tmp").c_str(), cn.c_str(), MOVEFILE_REPLACE_EXISTING); glDeleteTextures(1, &a); glDeleteTextures(1, &b); if (onTexture) onTexture(true); return true;
 }
+std::function<void(bool)> onTexture;
 GLuint loadTexture(const std::string& file, bool srgb) {
     static std::unordered_map<std::string, GLuint> cache; if (file.empty()) return 0; auto it = cache.find(file); if (it != cache.end()) return it->second;
     CTex c; if (!compressed(file, srgb, 0, c)) { logLine("Textur fehlt: " + file); return cache[file] = 0; }

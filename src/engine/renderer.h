@@ -42,7 +42,7 @@ public:
     GpuMesh upload(const MeshData<Vertex>& m);
     void setWorld(const MeshData<Vertex>& m);
     void render(const Scene& s);
-    void present(Ui& ui, bool toScreen);
+    void present(Ui& ui, bool toScreen); static void direct(Ui& ui, int w, int h); // direct: nur die Oberflaeche ins Fenster (Ladebildschirm)
     void readPixels(std::vector<unsigned char>& rgb);
     int width() const { return outW_; }
     int height() const { return outH_; }
@@ -73,17 +73,28 @@ private:
 class Ui {
 public:
     void init();
-    void begin(int w, int h) { v_.clear(); w_ = w; h_ = h; }
+    void begin(int w, int h) { v_.clear(); cut_.clear(); img_ = 0; clip_ = {}; w_ = w; h_ = h; }
     void rect(float x, float y, float w, float h, vec4 c) { quad(x, y, w, h, c, c); }
     void quad(float x, float y, float w, float h, vec4 top, vec4 bottom);
     void grad(float x, float y, float w, float h, vec4 l, vec4 r); // Verlauf von links nach rechts
     void line(vec2 a, vec2 b, float width, vec4 c);
+    // Flaechen mit runden Ecken, Rahmen, weicher Schatten, Kreisbogen und Bilder. Alle Kanten sind geglaettet
+    void round(float x, float y, float w, float h, float r, vec4 top, vec4 bottom) { shape(x, y, w, h, {w / 2, h / 2, r, 0}, 1, top, bottom); }
+    void round(float x, float y, float w, float h, float r, vec4 c) { round(x, y, w, h, r, c, c); }
+    void border(float x, float y, float w, float h, float r, float t, vec4 c) { shape(x, y, w, h, {w / 2, h / 2, r, t}, 1, c, c); }
+    void shadow(float x, float y, float w, float h, float r, float soft, vec4 c) { shape(x, y, w, h, {w / 2, h / 2, r, -soft}, soft + 1, c, c); }
+    void disc(vec2 c, float r, vec4 col) { round(c.x - r, c.y - r, 2 * r, 2 * r, r, col); }
+    void ring(vec2 c, float r, float t, vec4 col) { border(c.x - r, c.y - r, 2 * r, 2 * r, r, t, col); }
+    void arc(vec2 c, float r, float t, float a0, float a1, vec4 col); // Winkel im Uhrzeigersinn, 0 = oben
+    void poly(vec2 a, vec2 b, vec2 c, vec2 d, vec4 col) { push(a, b, c, d, {-1, -1}, {-1, -1}, col, col); }
+    void image(GLuint tex, float x, float y, float w, float h, float r, vec4 tint, float zoom = 1, float aspect = 16 / 9.f); // Ausschnitt fuellt die Flaeche
+    void clip(vec2 c, float r) { clip_ = {c.x, c.y, r}; } // r = 0: aus
     // align: 0 links, .5 mittig, 1 rechts. y = Oberkante
     void text(float x, float y, float size, const std::wstring& s, vec4 c, float align = 0, bool bold = false, float spacing = 0);
     float textWidth(float size, const std::wstring& s, bool bold = false, float spacing = 0) const;
     void flush();
 private:
-    struct V { vec2 p, u; vec4 c; };
+    struct V { vec2 p, u; vec4 c, k; vec2 l; vec3 q; }; void shape(float x, float y, float w, float h, vec4 k, float grow, vec4 top, vec4 bot, vec2 ua = {-1, -1}, vec2 ub = {-1, -1}); std::vector<std::pair<size_t, GLuint>> cut_; GLuint img_ = 0; vec3 clip_;
     struct Glyph { float u0, v0, u1, v1, w, h, adv; };
     void push(vec2 a, vec2 b, vec2 c, vec2 d, vec2 ua, vec2 ub, vec4 top, vec4 bot);
     std::vector<V> v_; Glyph g_[2][256]{};

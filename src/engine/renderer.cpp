@@ -213,6 +213,7 @@ void Renderer::present(Ui& ui, bool toScreen) {
     ui.flush(); glDisable(GL_BLEND);
     if (toScreen) glBlitNamedFramebuffer(fOut_, 0, 0, 0, outW_, outH_, 0, 0, outW_, outH_, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 }
+void Renderer::direct(Ui& ui, int w, int h) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, w, h); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); const float z[4] = {0, 0, 0, 1}; glClearBufferfv(GL_COLOR, 0, z); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); ui.flush(); glDisable(GL_BLEND); }
 void Renderer::readPixels(std::vector<unsigned char>& rgb) {
     rgb.resize((size_t)outW_ * outH_ * 3); glBindFramebuffer(GL_FRAMEBUFFER, fOut_); glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, outW_, outH_, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
 }
@@ -243,16 +244,25 @@ void Ui::init() {
     glCreateTextures(GL_TEXTURE_2D, 1, &tex_); glTextureStorage2D(tex_, 4, GL_R8, ATLAS, ATLAS); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glTextureSubImage2D(tex_, 0, 0, 0, ATLAS, ATLAS, GL_RED, GL_UNSIGNED_BYTE, a.data());
     glGenerateTextureMipmap(tex_); glTextureParameteri(tex_, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTextureParameteri(tex_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glCreateBuffers(1, &vbo_); glCreateVertexArrays(1, &vao_); glVertexArrayVertexBuffer(vao_, 0, vbo_, 0, sizeof(V));
-    const int n[3] = {2, 2, 4}, o[3] = {0, 8, 16}; for (int i = 0; i < 3; i++) { glEnableVertexArrayAttrib(vao_, i); glVertexArrayAttribFormat(vao_, i, n[i], GL_FLOAT, GL_FALSE, o[i]); glVertexArrayAttribBinding(vao_, i, 0); }
+    const int n[6] = {2, 2, 4, 4, 2, 3}, o[6] = {0, 8, 16, 32, 48, 56}; for (int i = 0; i < 6; i++) { glEnableVertexArrayAttrib(vao_, i); glVertexArrayAttribFormat(vao_, i, n[i], GL_FLOAT, GL_FALSE, o[i]); glVertexArrayAttribBinding(vao_, i, 0); }
 }
 void Ui::push(vec2 a, vec2 b, vec2 c, vec2 d, vec2 ua, vec2 ub, vec4 t, vec4 bo) {
-    V q[4] = {{a, ua, t}, {b, {ub.x, ua.y}, t}, {c, ub, bo}, {d, {ua.x, ub.y}, bo}}; for (int i : {0, 1, 2, 0, 2, 3}) v_.push_back(q[i]);
+    V q[4] = {{a, ua, t, {}, {}, clip_}, {b, {ub.x, ua.y}, t, {}, {}, clip_}, {c, ub, bo, {}, {}, clip_}, {d, {ua.x, ub.y}, bo, {}, {}, clip_}}; for (int i : {0, 1, 2, 0, 2, 3}) v_.push_back(q[i]);
+}
+void Ui::shape(float x, float y, float w, float h, vec4 k, float g, vec4 t, vec4 bo, vec2 ua, vec2 ub) {
+    if (w <= 0 || h <= 0) return; k.z = std::min(k.z, std::min(k.x, k.y)); const float X[2] = {x - g, x + w + g}, Y[2] = {y - g, y + h + g}, cx = x + w / 2, cy = y + h / 2; const bool im = ua.x >= 0; const float du = im ? (ub.x - ua.x) / w * g : 0, dv = im ? (ub.y - ua.y) / h * g : 0;
+    auto V_ = [&](int i, int j) { return V{{X[i], Y[j]}, im ? vec2{std::max(0.f, i ? ub.x + du : ua.x - du), j ? ub.y + dv : ua.y - dv} : vec2{-1, -1}, j ? bo : t, k, {X[i] - cx, Y[j] - cy}, clip_}; }; V q[4] = {V_(0, 0), V_(1, 0), V_(1, 1), V_(0, 1)}; for (int i : {0, 1, 2, 0, 2, 3}) v_.push_back(q[i]);
+}
+void Ui::arc(vec2 c, float r, float t, float a0, float a1, vec4 col) { int n = std::max(2, (int)(fabsf(a1 - a0) * r / 7)); auto P = [&](float a) { return vec2{c.x + sinf(a) * r, c.y - cosf(a) * r}; }; const float hw = t / 2; for (int i = 0; i < n; i++) { float a = mix(a0, a1, (float)i / n), b = mix(a0, a1, (i + 1.f) / n); vec2 p = P(a), q = P(b), u{sinf(a), -cosf(a)}, v{sinf(b), -cosf(b)}; push({p.x + u.x * hw, p.y + u.y * hw}, {q.x + v.x * hw, q.y + v.y * hw}, {q.x - v.x * hw, q.y - v.y * hw}, {p.x - u.x * hw, p.y - u.y * hw}, {-1, -1}, {-1, -1}, col, col); } }
+void Ui::image(GLuint tex, float x, float y, float w, float h, float r, vec4 tint, float zoom, float aspect) {
+    if (!tex) { round(x, y, w, h, r, {.05f, .06f, .065f, tint.w}); return; } if (img_ != tex) { cut_.push_back({v_.size(), tex}); img_ = tex; } float su = 1, sv = 1, a = w / h; if (a > aspect) sv = aspect / a; else su = a / aspect; su /= zoom; sv /= zoom; shape(x, y, w, h, {w / 2, h / 2, r, 0}, 1, tint, tint, {.5f - su / 2, .5f - sv / 2}, {.5f + su / 2, .5f + sv / 2});
 }
 void Ui::quad(float x, float y, float w, float h, vec4 t, vec4 b) { push({x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}, {-1, -1}, {-1, -1}, t, b); }
 void Ui::grad(float x, float y, float w, float h, vec4 l, vec4 r) { push({x, y + h}, {x, y}, {x + w, y}, {x + w, y + h}, {-1, -1}, {-1, -1}, l, r); }
 void Ui::line(vec2 a, vec2 b, float w, vec4 c) {
     float dx = b.x - a.x, dy = b.y - a.y, l = sqrtf(dx * dx + dy * dy); if (l < 1e-4f) return; float nx = -dy / l * w * .5f, ny = dx / l * w * .5f;
-    push({a.x + nx, a.y + ny}, {b.x + nx, b.y + ny}, {b.x - nx, b.y - ny}, {a.x - nx, a.y - ny}, {-1, -1}, {-1, -1}, c, c);
+    const float g = (w * .5f + 1) / (w * .5f), H = l / 2; nx *= g; ny *= g; const float ex = dx / l, ey = dy / l; const vec4 k{H + .5f, w / 2, 0, 0}; a = {a.x - ex, a.y - ey}; b = {b.x + ex, b.y + ey}; const float L = H + 1, h = w / 2 + 1;
+    V q[4] = {{{a.x + nx, a.y + ny}, {-1, -1}, c, k, {-L, h}, clip_}, {{b.x + nx, b.y + ny}, {-1, -1}, c, k, {L, h}, clip_}, {{b.x - nx, b.y - ny}, {-1, -1}, c, k, {L, -h}, clip_}, {{a.x - nx, a.y - ny}, {-1, -1}, c, k, {-L, -h}, clip_}}; for (int i : {0, 1, 2, 0, 2, 3}) v_.push_back(q[i]);
 }
 float Ui::textWidth(float s, const std::wstring& t, bool b, float sp) const { float w = 0; for (wchar_t c : t) w += g_[b][c < 256 ? c : '?'].adv * s + sp; return w - (t.empty() ? 0 : sp); }
 void Ui::text(float x, float y, float s, const std::wstring& t, vec4 c, float al, bool b, float sp) {
@@ -261,5 +271,5 @@ void Ui::text(float x, float y, float s, const std::wstring& t, vec4 c, float al
 }
 void Ui::flush() {
     if (v_.empty()) return; glNamedBufferData(vbo_, v_.size() * sizeof(V), v_.data(), GL_STREAM_DRAW); glUseProgram(prog_); glUniform2f(glGetUniformLocation(prog_, "uSize"), (float)w_, (float)h_);
-    glBindTextureUnit(0, tex_); glBindVertexArray(vao_); glDrawArrays(GL_TRIANGLES, 0, (GLsizei)v_.size());
+    glBindTextureUnit(0, tex_); glBindVertexArray(vao_); size_t from = 0; for (size_t i = 0; i <= cut_.size(); i++) { size_t to = i < cut_.size() ? cut_[i].first : v_.size(); if (to > from) glDrawArrays(GL_TRIANGLES, (GLint)from, (GLsizei)(to - from)); if (i < cut_.size()) glBindTextureUnit(1, cut_[i].second); from = to; }
 }

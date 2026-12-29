@@ -17,7 +17,7 @@ struct Settings {
     std::wstring name; Look look;
     float sens = 1, volume = .8f, music = .6f, fov = 90, scale = 1; int hrtf = 1, fullscreen = 1; int best = 0, bestWave = 0;
     int reach = 0, mission = 0, scrap = 0, owned = 1, armor = 0, done = 0, levels[W_COUNT]{}; // Spielstand der Kampagne
-    int diff = 1, view = 2, detail = 2, tex = 1, vsync = 1, keys[A_COUNT]; Settings() { for (int i = 0; i < A_COUNT; i++) keys[i] = ACTS[i].key; }
+    int minimap = 1, diff = 1, view = 2, detail = 2, tex = 1, vsync = 1, keys[A_COUNT]; Settings() { for (int i = 0; i < A_COUNT; i++) keys[i] = ACTS[i].key; }
     void load(); void save() const;
 };
 struct Weapon {
@@ -36,7 +36,7 @@ constexpr int PIER = 2, MISSIONS = 18, CHAPTERS = 7; struct Chapter { const wcha
 class Game {
 public:
     struct MapRect { float x0, z0, x1, z1; int kind; };
-    enum class State { Menu, Play, Shop, Pause, Options, Dead, Win, Map, Brief, Pick, Skin, Lobby };
+    enum class State { Menu, Play, Shop, Pause, Options, Dead, Win, Map, Brief, Pick, Skin, Lobby, Admin };
     void init(Platform& p, Renderer& r, SpatialAudio& a, Ui& ui);
     void frame(float dt);
     bool quit = false, bot = false, headless = false; // bot: Selbsttest spielt automatisch
@@ -50,6 +50,8 @@ public:
     void debugWeapon(int w) { wp_[w].owned = true; if (!wp_[w].ammo) wp_[w].ammo = wp_[w].mag; wp_[w].reserve = wp_[w].reserveMax; cur_ = w; swapT_ = 0; reload_ = -1; }
     void debugGoal() { nextGoal(); }
     void netFrame(float dt); void netStop(); void netHost(bool local); bool netJoin(const std::wstring& c, bool local); std::wstring netText() const; void debugDown() { hp_ = 1; damage(500, pos_); }
+    void openAdmin(); void startFree(int map); void debugAdmin(bool on, int tab) { admin_ = on; adminTab_ = tab; } void debugSpawn(int kind) { spawnCar(kind); }
+    static void drawLoading(Ui& u, float W, float H, int map, float t, const std::wstring& what, float time, int tip); static void showLoading(Platform& p, Ui& u, int map, float t, const std::wstring& what, float time, int tip); std::function<void(float, const wchar_t*)> onLoad; // Fortschritt beim Start
     void debugShop(int sel) { shopSel_ = sel; }
     int mission() const { return mi_; } int goal() const { return goal_; } vec3 playerPos() const { return pos_; } World& world() { return world_; } bool driving() const { return drive_ >= 0; } void debugMap() { openMap(); } void debugPage(int p) { page_ = p; } int debugCar() const { return nearCar(); } const Mission& missionAt(int m) const { return missions_[m]; }
     void applyLook(); std::string stats() const; float dayTest = -1; bool freeze = false; std::function<void(Scene&, const mat4&)> debugDraw;
@@ -63,12 +65,12 @@ private:
     std::vector<World::Place> places(const std::string& n) const; bool spawnPoint(float lo, float hi, vec3& out, bool hidden = true); void populate(float dt); void cars(float dt); void driveCar(float dt); void exitCar(); void openMap(); void drawMap(); void brief(); void pick(); void options(); int sp() const { return mi_ >= 0 ? missions_[mi_].special : -1; }
     int drive_ = -1, carNear_ = -1, page_ = 0, bind_ = -1, broke_ = 0; float carV_ = 0, carSteer_ = 0, popT_ = 0, briefT_ = 0, mapZoom_ = 1; vec2 mapPan_; std::vector<vec3> route_; vec3 routeTo_; std::vector<int> npcs_; VoiceId vCar_ = 0; float frameDt_ = 0, alarmT_ = 0, plumeT_ = 0; vec3 droneTgt_; int mapFor_ = -1; std::vector<MapRect> mapRects_; vec3 spot(float minD); int nearCar() const; int bestGun() const; std::wstring useKeyName() const { return keyName(set.keys[A_USE]); }
     void loadSounds(); void buildMeshes(); void buildMissions(); void resetRun();
-    void updatePlayer(float dt); void updateWeapon(float dt); void fire(); void melee(); void updateWaves(float dt); void updateMission(float dt); void updatePickups(); void updateDrone(float dt); void updateWorldFx(float dt);
+    void updatePlayer(float dt); void fly(vec3 w, float dt); void updateWeapon(float dt); void fire(); void melee(); void updateWaves(float dt); void updateMission(float dt); void updatePickups(); void updateDrone(float dt); void updateWorldFx(float dt);
     void spawnGroup(int n, int level, float runners, float minDist); void wander(int n, int level); void nextGoal(); void finishMission(); void saveProgress(); bool inReach(vec3 p) const; bool useKey(vec3 p, float r, const std::wstring& txt, float hold, float dt);
     void explode(vec3 p, float radius = 7.5f, float dmg = 330); void hitZombie(int i, float dmg, bool head, vec3 dir, vec3 at, float force); void killZombie(int i, bool head, vec3 dir, float force, vec3 at);
     void damage(float d, vec3 from); void botInput(float dt); void particle(const Particle& p) { if (parts_.size() < 2600) parts_.push_back(p); }
     void burst(vec3 p, vec3 n, int kind); void buildScene(float dt); void hud(); void menus(); void shop(); void buy(int k); int price(int k) const; bool has(int k) const;
-    bool button(float x, float y, float w, const std::wstring& s, bool enabled = true); void slider(float x, float y, float w, const std::wstring& s, float& v, float lo, float hi, const std::wstring& val);
+    bool button(float x, float y, float w, const std::wstring& s, bool enabled = true, bool primary = false); void slider(float x, float y, float w, const std::wstring& s, float& v, float lo, float hi, const std::wstring& val);
     void marker(vec3 p, const std::wstring& label, vec4 c); std::vector<vec3> marks_;
     VoiceId sfx(const Sound& s, vec3 p, float gain, float pitch = 1, float ref = 2, int prio = 2, vec3 vel = {}); VoiceId own(const Sound& s, float gain, float pitch = 1, vec3 at = {.1f, -.2f, -.4f});
     void say(const std::wstring& a, const std::wstring& b, float t) { msg_ = a; msg2_ = b; msgT_ = t; } void radio(const std::wstring& s) { radio_ = s; radioT_ = 0; radioLen_ = 4.5f + s.size() * .055f; }
@@ -78,6 +80,12 @@ private:
     void netMsg(int from, NetReader& r); void netLeft(int i); void netStart(int to, bool fresh); void netState(int to); void putPlayer(NetWriter& w) const; void getPlayer(int i, NetReader& r, NetWriter* copy); void roster(); void moveMates(float dt); void putMates(); void throwMsg(int kind, vec3 p, vec3 v, float t); void guestMission(float dt); void boat(float dt); bool anyAlive() const; float playerDist(vec3 p) const; void boomFx(vec3 p); void reward(Kind k, bool head); void toMenu(); void getUp(); void mateCar(Mate& m, int car, bool pass);
     Zombie avatar(const Look& l) const; void skinScreen(); void lobby(); bool field(float x, float y, float w, const std::wstring& label, std::wstring& v, size_t max, int id);
     float rnd(float a, float b) { return rng_.range(a, b); } bool campaign() const { return mi_ >= 0; }
+
+    // Admin-Menue und freies Spiel, Minimap, Ladebildschirm
+    struct Cheat { bool god = false, ammo = false, stamina = false, ghost = false, fly = false, stop = false, noSpawn = false; float speed = 1, jump = 1, time = 1, dmg = 1, day = -1; int crowd = 0; } cheat_;
+    bool admin_ = false, free_ = false, agree_ = false, pwBad_ = false; std::wstring adminPw_; int adminTab_ = 0, adminCar_ = -1; float mapR_ = 46, hpShow_ = 1, freeT_ = 0;
+    void spawnCar(int kind); void teleport(vec3 p); bool toggle(float x, float y, float w, const std::wstring& s, bool& v); bool chip(float x, float y, float w, const std::wstring& s, bool on, bool en = true); void adminScreen(); void updateFree(float dt); void noCheats();
+    bool card(float x, float y, float w, float h, const char* img, const std::wstring& title, const std::wstring& sub, bool en, bool on = false); void mapData(); void minimap(float cx, float cy, float R, float k); void loadingPause(int map, float from, float sec);
 
     Platform* pf_; Renderer* rd_; SpatialAudio* au_; Ui* ui_; World world_; Scene sc_; Rng rng_{4711};
     State st_ = State::Menu, back_ = State::Menu; double clock_ = 0;
@@ -96,7 +104,7 @@ private:
     float flashT_ = 6, lightning_ = 0, thunderT_ = -1, shake_ = 0, beam_ = 0, dawn_ = 0, day_ = 1, combat_ = 0; std::wstring msg_, msg2_; float msgT_ = 0; std::vector<Particle> parts_; std::vector<std::pair<std::wstring, float>> pops_;
     bool debug_ = false; float fps_ = 60, hitGrace_ = 0; bool click_ = false; bool botBack_ = false; int botStrafe_ = 1, botBuy_ = -1; float botT_ = 0, botFlow_ = 0, botStuck_ = 0; vec3 botLast_;
     GpuMesh mDrone_, mRotor_, mCrate_, mTurB_, mTurH_, mCase_, mShell_, mBoat_, mRocket_; std::map<int, std::pair<GpuMesh, GpuMesh>> carMesh_; float smokeT_ = 0;
-    Sound sGun_[W_COUNT + 1][3], sBoom_, sGrowl_[8], sAtk_[4], sDeath_[5], sScream_, sStep_[4], sWet_[4], sClick_, sDry_, sHit_[3], sHurt_, sPick_, sHorn_, sThunder_[2], sHeart_, sHum_, sDrone_, sRain_, sWaves_, sPad_, sPulse_, sSwish_, sRadio_;
+    Sound sGun_[W_COUNT + 1][3], sBoom_, sGrowl_[8], sAtk_[4], sDeath_[5], sScream_, sStep_[4], sWet_[4], sClick_, sDry_, sHit_[3], sHurt_, sPick_, sHorn_, sThunder_[2], sHeart_, sHum_, sEngine_, sDrone_, sRain_, sWaves_, sPad_, sPulse_, sSwish_, sRadio_;
     VoiceId vRain_ = 0, vPad_ = 0, vPulse_ = 0, vHum_ = 0, vWaves_[2]{}, vDrone_ = 0, vBoat_ = 0; vec3 lisVel_;
 };
 std::wstring fmt(const wchar_t* f, ...);

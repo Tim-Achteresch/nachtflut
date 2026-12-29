@@ -23,6 +23,7 @@ Buf foghorn();
 Buf thunder(int seed);
 Buf heartbeat();
 Buf hum();          // Schleife: Generator
+Buf engine();       // Schleife: Automotor
 Buf drone();        // Schleife: Versorgungsdrohne
 Buf rainStereo();   // Schleife, stereo
 Buf wavesLoop();    // Schleife

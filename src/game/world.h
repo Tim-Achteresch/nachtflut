@@ -49,7 +49,7 @@ public:
     std::map<std::string, std::vector<Place>> spots;  // benannte Orte der Kampagne
     const std::vector<Place>& at(const char* n) const { static const std::vector<Place> none{{{0, 0, 0}, 0}}; auto it = spots.find(n); return it == spots.end() ? none : it->second; }
     struct Car { vec3 pos; float yaw; int kind; vec3 color; int solid = -1; bool open = false, wreck = false; float alarm = 0; int loot = 0, tint = 0; }; // kind siehe vehicles.h
-    std::vector<Car> cars; static vec3 carHalf(int kind); void placeCar(int i, vec3 p, float yaw, bool on); // Kollision des Autos an- oder abmelden
+    std::vector<Car> cars; static vec3 carHalf(int kind); void parkCar(float x, float z, float yaw, int kind, int seed, bool wreck = false); void placeCar(int i, vec3 p, float yaw, bool on); // Kollision des Autos an- oder abmelden
     struct Zone { const wchar_t* name; float x0, z0, x1, z1; }; std::vector<Zone> zones; const wchar_t* zoneName(vec3 p) const;
     struct Foot { float x0, z0, x1, z1; int kind; }; std::vector<Foot> foots; // Grundrisse fuer die Karte: 0 geschlossen, 1 begehbar, 2 Park, 3 Strasse
     std::vector<Place> radioParts, meds, cans, barricades, ammo; Place bench, radio, console, start, boat; // Orte der Auftraege
@@ -88,6 +88,6 @@ private:
     void makeBench(float x, float y, float z, float yaw); void tree(float x, float y, float z, float sc, vec3 tint); void tent(float x, float y, float z, vec3 c, Rng& r); void pagoda(float x0, float z0, float w, float d, float y, float h, float ov, vec3 trim); void torii(float x, float y, float z, float s); void lantern(float x, float y, float z); void hills(float r0, float r1, float h, int m, vec3 c, int seed, bool south); void watchtower(float x, float y, float z); void hedge(float x0, float z0, float x1, float z1, float y, int n, int seed);
     void bastion(); void bunker(); void sandbags(float x0, float z0, float x1, float z1, float y, int rows, int seed); void wire(vec3 a, vec3 c, float rad, bool block = true); void tpanels(float x0, float z0, float x1, float z1, float h);
     struct Plat { float x0, z0, x1, z1, y0, y1; int axis; bool cut = false; }; std::vector<uint32_t> propSolid_; std::vector<vec3> allDoors_; std::vector<Plat> plat_; std::vector<float> flr_; float waterZ_ = 1e9f; void pier();
-    void city(); void block(int type, float x, float z, int seed); void airfield(); void ship(); void island(); void ground(); void backdrop(); void parkCar(float x, float z, float yaw, int kind, int seed, bool wreck = false);
+    void city(); void block(int type, float x, float z, int seed); void airfield(); void ship(); void island(); void ground(); void backdrop();
     void addSolid(uint32_t k); void finishGrid(); std::vector<vec3> doors_; std::vector<std::pair<vec3, vec3>> taken_; mutable std::vector<uint32_t> seen_; mutable uint32_t stamp_ = 0;
 };

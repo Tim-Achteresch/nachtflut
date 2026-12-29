@@ -2,6 +2,7 @@
 #pragma once
 #include "gl.h"
 #include "mesh.h"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@ struct Model { std::vector<ModelPart> parts; vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f
 
 std::string assetPath(const std::string& rel);                        // assets/ neben der EXE oder im Projektordner
 bool decodeImage(const std::string& file, int& w, int& h, std::vector<uint8_t>& rgba, int forceSize = 0);
+extern std::function<void(bool)> onTexture; // nach jeder Textur; wahr, wenn sie erst gepackt werden musste
 void prefetchImages(); // alle Bilder im Hintergrund dekodieren
 void setTextureDetail(int skipMips); // vor dem Laden: 0 volle Schaerfe, 1 halbe
 GLuint loadTexture(const std::string& file, bool srgb);               // mit Mipmaps, wird zwischengespeichert
