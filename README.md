@@ -6,7 +6,7 @@ Ein Ego-Survival-Shooter für Windows mit eigener C++-Engine. Die Stadt Brackhav
 
 ## Herunterladen und starten
 
-1. Unter [Releases](https://github.com/timachteresch93-tech/nachtflut/releases) die neueste ZIP-Datei laden und entpacken.
+1. Unter [Releases](https://github.com/Tim-Achteresch/nachtflut/releases) die neueste ZIP-Datei laden und entpacken.
 2. `Nachtflut.exe` starten. `OpenAL32.dll` und der Ordner `assets` müssen daneben liegen.
 
 Benötigt Windows 10/11 und eine Grafikkarte mit OpenGL 4.5. Kopfhörer empfohlen. Das Programm ist nicht signiert, Windows kann deshalb beim ersten Start warnen.
