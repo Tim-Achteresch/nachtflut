@@ -1,0 +1,31 @@
+# Änderungen
+
+## 2.0.0 (29.12.2026)
+
+**Neu**
+- Kampagne mit 7 Kapiteln und 18 Aufträgen statt 6 Aufträgen
+- Ganze Stadt Brackhaven mit Hafen, Schiff und Insel, dazu vier weitere Karten: Tempelberg, Wüstenfestung, Winterhafen, Sperrzone
+- Über 180 begehbare, eingerichtete Innenräume
+- Autos zum Aufbrechen und Fahren, roter Sportwagen mit Carbonteilen auf jeder Karte
+- Elf Waffen, neue Handanimationen, aufgenommene Schussgeräusche
+- Online-Koop für bis zu vier Spieler mit Code
+- Figuren-Editor, vier Schwierigkeitsgrade
+- Freies Spiel mit Admin-Menü
+- Minimap, aufklappbare Karte, neue Anzeige, neue Menüs, Ladebildschirm
+- Einstellungen für Grafik, Ton und Tastenbelegung
+
+**Besser**
+- Fallphysik für Getroffene, Zivilisten fliehen und stecken sich an
+- Kollision an Wänden, Möbeln und Fahrzeugen, Klettern durch Fenster
+- Horden wachsen an, statt sofort voll da zu sein
+- Nachladen geht nach einem Schlag dort weiter, wo es unterbrochen wurde
+- Erster Start deutlich schneller
+
+**Behoben**
+- Infizierte schlagen nicht mehr durch Wände
+- Keine hängenden Wege mehr auf den fünf Karten
+- Harte weiße Flecken auf dem Wasser
+
+## 1.0.0
+
+Erste Fassung: Pier 9, sechs Aufträge, Endlosmodus.

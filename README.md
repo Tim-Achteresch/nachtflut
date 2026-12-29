@@ -1,21 +1,59 @@
 # NACHTFLUT
 
-Ein Ego-Survival-Shooter für Windows mit eigener C++-Engine. Pier 9 ist abgeriegelt, du bist noch drin. Repariere das Funkgerät, bring den Strom zurück und halte durch, bis das Boot kommt. Welt, Name, Figuren und Waffen sind eigene Entwürfe.
+Ein Ego-Survival-Shooter für Windows mit eigener C++-Engine. Die Stadt Brackhaven ist gefallen. Du schlägst dich zum Hafen durch, erreichst ein Schiff vor der Küste und suchst mit der Forscherin Mara Lindqvist nach einem Heilmittel. Welt, Namen, Figuren, Waffen und Fahrzeuge sind eigene Entwürfe.
 
-![Horde am Kai](docs/bilder/kai.jpg)
+![Horde in der Festung](docs/bilder/horde.jpg)
 
-## Starten
+## Herunterladen und starten
 
-`dist\Nachtflut.exe`. `OpenAL32.dll` und der Ordner `assets` müssen daneben liegen. Benötigt Windows 10/11 und eine Grafikkarte mit OpenGL 4.5. Kopfhörer empfohlen.
+1. Unter [Releases](https://github.com/timachteresch93-tech/nachtflut/releases) die neueste ZIP-Datei laden und entpacken.
+2. `Nachtflut.exe` starten. `OpenAL32.dll` und der Ordner `assets` müssen daneben liegen.
+
+Benötigt Windows 10/11 und eine Grafikkarte mit OpenGL 4.5. Kopfhörer empfohlen. Das Programm ist nicht signiert, Windows kann deshalb beim ersten Start warnen.
+
+Beim ersten Start packt das Spiel seine Texturen (etwa 700 MB in `%LOCALAPPDATA%\Nachtflut\texturen`). Das dauert einmalig länger, danach geht es in wenigen Sekunden.
 
 ## Inhalt
 
-- **Kampagne mit sechs Aufträgen:** Ankunft, Funkstille, Vorräte, Strom, Sprengung, Abholung. Der Stand wird gespeichert.
+- **Kampagne:** 7 Kapitel mit 18 Aufträgen, vier Schwierigkeitsgrade.
+- **Fünf Karten:** Brackhaven (Stadt, Hafen, Schiff, Insel), Tempelberg Akari, Festung Qarn, Winterhafen Norrsund und Sperrzone Vier. Über 180 begehbare Innenräume.
 - **Endlosmodus** mit Wellen und Bestwert.
-- **Fünf Waffen:** FALKE 9 (Pistole), WESPE MP, MARDER 556 (Gewehr), BRANDUNG 12 (Schrotflinte), RAMMBOCK (Raketenwerfer). Dazu Machete und Granaten.
-- **Werkstatt:** Waffen, Munition, Verbesserungen, Schutzweste und Geschützturm gegen Schrott.
-- **Sieben begehbare Häuser** und ein Hafen.
-- **Gegner:** Läufer, Heuler (treibt andere an) und Koloss.
+- **Online zu viert** mit Code, eigener Figur und gegenseitigem Aufhelfen.
+- **Elf Waffen**, dazu Machete, Granaten, Schutzweste und Geschützturm aus der Werkstatt.
+- **Fahrzeuge:** aufbrechen, durchsuchen, fahren. Auf jeder Karte steht ein roter Sportwagen mit Carbonteilen, auf der Karte rot markiert.
+- **Infizierte:** Läufer, Heuler und Koloss. Sie jagen auch Zivilisten, und wer gebissen wird, steht wieder auf.
+- **Freies Spiel mit Admin-Menü (F10):** Nach deiner Zustimmung enden die Aufträge. Danach stehen Unverwundbarkeit, Fliegen, alle Waffen, Fahrzeuge, Reisen und mehr offen. Online ist es gesperrt.
+- **Anzeige:** Minimap, Karte, Kompass, Tacho. Tasten, Grafik und Ton sind einstellbar.
+
+| | |
+|---|---|
+| ![Sperrzone Vier](docs/bilder/sperrzone.jpg) | ![Tempelberg Akari](docs/bilder/tempel.jpg) |
+| ![Winterhafen Norrsund](docs/bilder/winter.jpg) | ![Sportwagen](docs/bilder/sportwagen.jpg) |
+
+## Steuerung
+
+Alle Tasten in der Tabelle bis „Karte" lassen sich in den Einstellungen umlegen.
+
+| Taste | Aktion |
+|---|---|
+| WASD, Umschalt, Leertaste, Strg | Laufen, Sprinten, Springen (im Auto Handbremse), Ducken |
+| R, V, G, F | Nachladen, Nahkampf, Granate, Taschenlampe |
+| E | Benutzen, aufbrechen, einsteigen, aufhelfen; bei Arbeiten halten |
+| M | Karte |
+| Maus links / rechts | Schießen / Zielen |
+| 1 bis 0, Mausrad | Waffe wechseln |
+| Enter | Nächsten Auftrag oder nächste Welle sofort starten |
+| F10 | Freies Spiel und Admin |
+| F11, Esc | Vollbild, Pause |
+
+## Online spielen
+
+Einer eröffnet das Spiel und gibt den Code weiter, bis zu drei andere treten damit bei. Die Verbindung läuft direkt zwischen den Rechnern, ohne Server.
+
+- **Der Code enthält die Internetadresse des Gastgebers.** Gib ihn nur an Leute weiter, denen du vertraust.
+- Das Spiel versucht, den Anschluss am Router selbst freizugeben (UPnP). Erlaubt der Router das nicht, muss der angezeigte UDP-Port von Hand freigegeben werden. An manchen Anschlüssen ohne eigene IPv4-Adresse klappt es nur im selben Netz oder über ein VPN.
+- Windows fragt beim ersten Mal nach einer Freigabe in der Firewall.
+- Der Spielstand der Kampagne wird beim Gastgeber gespeichert.
 
 ## Bauen
 
@@ -23,46 +61,34 @@ Visual Studio Build Tools 2022 mit C++ installieren, dann:
 
     powershell -ExecutionPolicy Bypass -File build.ps1
 
-## Steuerung
-
-| Taste | Aktion |
-|---|---|
-| WASD, Umschalt, Leertaste, Strg/C | Laufen, Sprinten, Springen, Ducken |
-| Maus links / rechts | Schießen / Zielen |
-| 1 bis 5, Mausrad | Waffe wechseln |
-| R, V, G, F | Nachladen, Machete, Granate, Taschenlampe |
-| E | Benutzen, bei Arbeiten halten |
-| Enter | Nächsten Auftrag oder nächste Welle sofort starten |
-| F3, F11, Esc | Audio-Anzeige, Vollbild, Pause |
-
 ## Aufbau
 
 | Pfad | Inhalt |
 |---|---|
 | `src/engine/spatial_audio.*` | 3D-Audio: HRTF, Occlusion, Doppler, Hall, siehe [docs/AUDIO.md](docs/AUDIO.md) |
-| `src/engine/synth.*` | Klangsynthese |
 | `src/engine/renderer.*`, `shaders.h` | Deferred PBR, Schatten, Volumennebel, Spiegelungen, SSAO, Bloom |
-| `src/engine/mesh.*` | Geometrie aus Bauteilen und Distanzfeldern |
-| `src/game/world.*` | Hafen, Kollision, Schallwege, Flussfeld |
-| `src/game/zombies.*` | Gegner: Körperbau, Animation, Hordenverhalten |
-| `src/game/game.*` | Spielablauf, Waffen, Wellen |
-| `src/game/missions.cpp` | Aufträge, Werkstatt, Funksprüche |
-| `src/game/viewmodel.*` | Waffenmodelle, Hände, Animationen |
-| `src/game/ui_game.cpp` | Anzeige und Menüs |
+| `src/engine/net.*` | Direkte Verbindung über UDP |
+| `src/engine/assets.*`, `blockpack.h` | Modelle, Texturen und deren Kompression |
+| `src/game/world.*`, `city.cpp`, `maps.cpp`, `bastion.cpp` | Karten, Kollision, Wegfindung |
+| `src/game/zombies.*`, `ragdoll.*` | Infizierte, Zivilisten, Fallphysik |
+| `src/game/missions.cpp` | Kampagne, Werkstatt, Fahren |
+| `src/game/coop.cpp` | Online-Spiel |
+| `src/game/hud.cpp`, `ui_game.cpp`, `screens.cpp`, `admin.cpp` | Anzeige und Menüs |
 | `tools/` | Umwandlung der Fremddaten (Node.js) |
 
 ## Tests
 
     dist\Nachtflut.exe --test-audio
-    dist\Nachtflut.exe --capture <ordner> menue     (auch: horde, waffen, figuren, welt, aktion, tod, format, wege, spiel1 bis spiel6, balance1 bis balance9)
+    dist\Nachtflut.exe --capture <ordner> <teil>
 
-`--test-audio` misst am berechneten Kopfhörersignal, ob Ortung, Wanddämpfung und Doppler stimmen. `--capture` spielt unsichtbar und schreibt Bilder und Messwerte.
+`--test-audio` misst am berechneten Kopfhörersignal, ob Ortung, Wanddämpfung und Doppler stimmen. `--capture` spielt unsichtbar und schreibt Bilder und Messwerte, zum Beispiel `lauf1` bis `lauf18` (ganze Aufträge), `pfade0` bis `pfade4` (Wege), `raeume`, `netz`, `gross`.
 
 ## Fremdbestandteile
 
-- Texturen und Einrichtungsgegenstände: Poly Haven (CC0)
+- Texturen, Einrichtung und Modelle: Poly Haven (CC0)
 - Grundkörper, Kleidung und Haare: MakeHuman (CC0), für das Spiel umgeformt und neu eingefärbt
+- Schussgeräusche: Free Firearm Sound Library (CC0), bearbeitet
 - OpenAL Soft 1.25.2 (LGPL, als DLL eingebunden, Lizenz in `third_party/openal`)
 - OpenGL-Header der Khronos Group
 
-Waffen, Welt, Klänge und Musik erzeugt das Programm selbst.
+Übrige Klänge und Musik erzeugt das Programm selbst.
