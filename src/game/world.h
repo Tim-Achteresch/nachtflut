@@ -16,6 +16,7 @@ public:
     static constexpr int G = 128;        // Flussfeld, 1 m je Zelle
     void build();
     const MeshData<Vertex>& mesh() const { return b_.d; }
+    const std::vector<Solid>& solids() const { return s_; }
     bool raycast(vec3 o, vec3 d, float maxT, RayHit& h) const;
     bool sight(vec3 a, vec3 b) const;
     float soundLoss(vec3 a, vec3 b) const;           // dB durch alle Waende auf der Strecke

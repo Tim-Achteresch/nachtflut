@@ -13,7 +13,7 @@ struct Zombie {
     vec3 pos, vel; float yaw = 0, hp = 1, maxHp = 1, speed = 5, scale = 1, seed = 0, phase = 0;
     Kind kind = Kind::Runner; int model = 0; bool dead = false;
     float dead_t = 0, fall = 1, flash = 0, attack = -1, stagger = 0, emerge = 0, growlIn = 0, boost = 0, strafe = 0, aware = 0; bool didHit = false, idle = false;
-    float climb = 0, floorY = 0; VoiceId voice = 0; vec3 head, chest, pelvis, knee[2], foot[2]; int lod = 0;
+    float climb = 0, floorY = 0, stuckT = 0, dodge = 0; vec3 stuckAt; int stuckN = 0; VoiceId voice = 0; vec3 head, chest, pelvis, knee[2], foot[2]; int lod = 0;
     mat4 skin[B_COUNT];
 };
 struct ZombieEvents { // Rueckmeldungen an das Spiel
