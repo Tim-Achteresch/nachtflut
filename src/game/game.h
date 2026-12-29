@@ -92,7 +92,7 @@ private:
     State st_ = State::Menu, back_ = State::Menu; double clock_ = 0;
     // Spieler
     vec3 pos_{0, 0, 14}, vel_; float yaw_ = 0, pitch_ = 0, eye_ = 1.68f, bobT_ = 0, bobA_ = 0, land_ = 0, stepD_ = 0, stamina_ = 1, vault_ = 0, bodyH_ = 1.75f, sprintA_ = 0; bool ground_ = true, sprint_ = false, inside_ = false;
-    float hp_ = 100, armor_ = 0, hpMax_ = 100, regen_ = 0, hurt_ = 0, stun_ = 0, hurtYaw_ = 0, hurtDir_ = 0, deadT_ = 0, heart_ = 0, fade_ = 0;
+    float mob_ = 0, keep_ = 0; /* Treffer der letzten Zeit; gemerkter Stand beim Nachladen */ float hp_ = 100, armor_ = 0, hpMax_ = 100, regen_ = 0, hurt_ = 0, stun_ = 0, hurtYaw_ = 0, hurtDir_ = 0, deadT_ = 0, heart_ = 0, fade_ = 0;
     // Waffen
     Weapon wp_[W_COUNT]; int cur_ = 0, next_ = -1; float cd_ = 0, reload_ = -1, ads_ = 0, kick_ = 0, kickP_ = 0, swapT_ = 0, muzzle_ = 0, hitMark_ = 0, swayX_ = 0, swayY_ = 0, spreadX_ = 0, slide_ = 0, melee_ = -1, toss_ = -1, useA_ = 0, slotT_ = 0; bool hitHead_ = false, hitKill_ = false, light_ = false, emptyReload_ = false, tossed_ = false, struck_ = false, pumped_ = true;
     int grenades_ = 2; std::vector<Grenade> gren_; std::vector<Rocket> rock_; std::vector<Casing> cas_; std::vector<Turret> tur_; float boom_ = 0; vec3 boomPos_;
