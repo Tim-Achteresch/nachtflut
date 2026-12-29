@@ -177,7 +177,7 @@ void main(){
  }else if(m==3||m==4){c*=.7+.5*mid;
  }else if(m==5){metal=.35;c*=.8+.4*mid;
  }else if(m>=15&&m<=25){if(m==18||m==15||m==22||m==25)c*=(.62+.6*mid)*(1.-.4*smoothstep(.5,.9,vn2(vec2(q.x*2.1,q.y*.25))));else c*=.75+.45*mid;if(m==20)metal=.3;
- }else if(m==26){c=vec3(.012,.015,.017);rough=.07+.35*smoothstep(.45,.7,mid);c+=vec3(.05,.045,.035)*smoothstep(.45,.7,mid);
+ }else if(m==26){c=vec3(.105,.130,.128);rough=.07+.35*smoothstep(.45,.7,mid);c+=vec3(.05,.045,.035)*smoothstep(.45,.7,mid);
  }else if(m==27){c*=.85+.3*vn3(lp*40.);rough=.52+.12*vn3(lp*900.);float ed=step(.1,vI.w);c=mix(c,c*1.7+.008,ed*.5);
  }else if(m==6){e=c*(1.+vI.y);c=vec3(0);rough=.4;
  }else if(m==7||m==8){rough=.7;c*=.6+.6*mid;
@@ -238,7 +238,7 @@ void main(){
  vec4 A=texture(tA,uv),N=texture(tN,uv);vec3 n=normalize(N.xyz),c=A.rgb,v=-V;float ro=N.w,me=A.a,ao=texture(tAO,uv).r,ind=indoor(p+n*.06),sky0=mix(1.,mix(.16,.30,post.w),ind);
  vec3 r=texture(tE,uv).rgb;
  // Himmelslicht
- vec3 amb=mix(vec3(.35,.30,.26),vec3(1.),n.y*.5+.5)*ambCol.rgb;r+=amb*c*(1.-me*.6)*ao*sky0;
+ vec3 amb=mix(vec3(.35,.30,.26),vec3(1.),n.y*.5+.5)*ambCol.rgb;r+=amb*c*(1.-me*.6)*ao*sky0+c*vec3(.021,.024,.030)*ind*(1.-post.w)*ao;
  vec3 F=vec3(.04)+(max(vec3(1.-ro),vec3(.04))-.04)*pow(1.-max(dot(n,v),0.),5.);
  if(ro>.28)r+=sky(reflect(V,n)*vec3(1,1,1),false)*mix(F,c,me)*ao*(1.-ro)*.9*sky0;
  // Mond

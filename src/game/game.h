@@ -55,7 +55,7 @@ private:
     void damage(float d, vec3 from); void botInput(float dt); void particle(const Particle& p) { if (parts_.size() < 2600) parts_.push_back(p); }
     void burst(vec3 p, vec3 n, int kind); void buildScene(float dt); void hud(); void menus(); void shop(); void buy(int k); int price(int k) const; bool has(int k) const;
     bool button(float x, float y, float w, const std::wstring& s, bool enabled = true); void slider(float x, float y, float w, const std::wstring& s, float& v, float lo, float hi, const std::wstring& val);
-    void marker(vec3 p, const std::wstring& label, vec4 c);
+    void marker(vec3 p, const std::wstring& label, vec4 c); std::vector<vec3> marks_;
     VoiceId sfx(const Sound& s, vec3 p, float gain, float pitch = 1, float ref = 2, int prio = 2, vec3 vel = {}); VoiceId own(const Sound& s, float gain, float pitch = 1, vec3 at = {.1f, -.2f, -.4f});
     void say(const std::wstring& a, const std::wstring& b, float t) { msg_ = a; msg2_ = b; msgT_ = t; } void radio(const std::wstring& s) { radio_ = s; radioT_ = 0; radioLen_ = 4.5f + s.size() * .055f; }
     float rnd(float a, float b) { return rng_.range(a, b); } bool campaign() const { return mi_ >= 0; }
