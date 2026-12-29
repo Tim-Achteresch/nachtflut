@@ -1,10 +1,10 @@
 // Ego-Ansicht: Waffenmodelle (Eigenentwuerfe, keine Hersteller), Arme mit Fingern und alle Handanimationen.
 #pragma once
 #include "../engine/renderer.h"
+#include "grip.h"
 
 enum WeaponId { W_PISTOL, W_SMG, W_RIFLE, W_SHOTGUN, W_LAUNCHER, W_REVOLVER, W_AK, W_DMR, W_SNIPER, W_DOUBLE, W_LMG, W_COUNT };
 inline bool ammoGun(int w) { return w != W_PISTOL && w != W_LAUNCHER; } inline bool scoped(int w) { return w == W_DMR || w == W_SNIPER; } inline bool handGun(int w) { return w == W_PISTOL || w == W_REVOLVER; }
-struct HandPose { vec3 wrist, fwd, thumb; float curl[5]; }; // Handgelenk, Fingerrichtung, Daumenseite, Beugung Daumen..kleiner Finger
 
 struct ViewState {
     int weapon = 0; float ads = 0, kick = 0, reload = -1, swap = 0, bobT = 0, bobA = 0, swayX = 0, swayY = 0, sprint = 0, pump = 0, slide = 0, melee = -1, toss = -1, wall = 0, time = 0, draw = 1, use = 0; float reloadT = 2; bool empty = false, loaded = true;
@@ -15,7 +15,7 @@ public:
     void draw(Scene& s, const mat4& cam, const ViewState& v);
     void drawWorld(Scene& s, int weapon, const mat4& m) const; // Waffe als Gegenstand (Shop, Werkbank)
     vec3 muzzle, eject, ejectDir, cloth{.42f, .46f, .34f}; float skin = .1f; int glove = 0; // Aussehen der eigenen Figur
-    vec3 grip(int w) const { return gun_[w].left.wrist - gun_[w].right.wrist; } // linke Hand von der rechten aus
+    const HandPose& hand(int w, bool right) const { return right ? gun_[w].right : gun_[w].left; }
     vec3 drawHeld(Scene& s, int weapon, vec3 hand, float yaw, float pitch) const; // Waffe in der Hand eines Mitspielers, liefert die Muendung
     static const wchar_t* name(int w);
 private:

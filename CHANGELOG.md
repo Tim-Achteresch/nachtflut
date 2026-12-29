@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.0.1 (29.12.2026)
+
+**Behoben**
+- Figuren im Editor und Mitspieler halten alle elf Waffen jetzt richtig: Hände, Finger und Unterarme folgen dem Griff, der Oberkörper dreht sich bei Langwaffen mit
+- Der Hinweis „Nachladen" überdeckt nicht mehr den Countdown, wenn man am Boden liegt
+
 ## 2.0.0 (29.12.2026)
 
 **Neu**
