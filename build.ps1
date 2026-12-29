@@ -27,7 +27,7 @@ $compile = if ($src) { "cl /c /nologo /std:c++20 /utf-8 /EHsc /W3 /MP /fp:fast /
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 rc /nologo /fo build\app.res build\app.rc || exit /b 1
 $compile
-link /nologo /SUBSYSTEM:WINDOWS /OUT:dist\Nachtflut.exe $obj build\app.res third_party\openal\lib\OpenAL32.lib opengl32.lib user32.lib gdi32.lib shell32.lib ole32.lib windowscodecs.lib
+link /nologo /SUBSYSTEM:WINDOWS /OUT:dist\Nachtflut.exe $obj build\app.res third_party\openal\lib\OpenAL32.lib opengl32.lib user32.lib gdi32.lib shell32.lib ole32.lib windowscodecs.lib ws2_32.lib oleaut32.lib
 "@ | Set-Content build\build.cmd -Encoding ascii
 cmd /c build\build.cmd
 if ($LASTEXITCODE) { throw "Kompilieren fehlgeschlagen ($LASTEXITCODE)" }

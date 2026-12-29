@@ -25,6 +25,7 @@ public:
     std::vector<vec3> smokes; bool wet(float x, float z) const { float b = base(x, z); return map != 4 && b < -1 && b > -3; }
     bool walkable(vec3 p) const { int i = (int)floorf(p.x) - X0, j = (int)floorf(p.z) - Z0; return i >= 0 && j >= 0 && i < GX && j < GZ && cost_[j * GX + i]; }
     float flowDist(vec3 p, int field) const;
+    void dump(vec3 p, int r) const; // Wegraster als Text (Test)
     const MeshData<Vertex>& mesh() const { return b_.d; }
     const std::vector<Solid>& solids() const { return s_; }
     bool raycast(vec3 o, vec3 d, float maxT, RayHit& h) const;

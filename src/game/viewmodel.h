@@ -14,7 +14,9 @@ public:
     void init(Renderer& r);
     void draw(Scene& s, const mat4& cam, const ViewState& v);
     void drawWorld(Scene& s, int weapon, const mat4& m) const; // Waffe als Gegenstand (Shop, Werkbank)
-    vec3 muzzle, eject, ejectDir;
+    vec3 muzzle, eject, ejectDir, cloth{.42f, .46f, .34f}; float skin = .1f; int glove = 0; // Aussehen der eigenen Figur
+    vec3 grip(int w) const { return gun_[w].left.wrist - gun_[w].right.wrist; } // linke Hand von der rechten aus
+    vec3 drawHeld(Scene& s, int weapon, vec3 hand, float yaw, float pitch) const; // Waffe in der Hand eines Mitspielers, liefert die Muendung
     static const wchar_t* name(int w);
 private:
     struct Gun { GpuMesh body, mag, slide; vec3 muzzle, sight, eject, hip; HandPose right, left, magHand, bolt; float travel; vec3 magDir; };

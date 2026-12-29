@@ -4,6 +4,7 @@
 #include "../engine/platform.h"
 #include "../engine/renderer.h"
 #include "../engine/spatial_audio.h"
+#include "../engine/net.h"
 #include "world.h"
 #include "zombies.h"
 #include "viewmodel.h"
@@ -11,7 +12,9 @@
 
 enum Act { A_FWD, A_LEFT, A_BACK, A_RIGHT, A_RUN, A_JUMP, A_DUCK, A_RELOAD, A_MELEE, A_NADE, A_USE, A_LIGHT, A_MAP, A_COUNT };
 struct ActInfo { const wchar_t* name; int key; }; extern const ActInfo ACTS[A_COUNT]; std::wstring keyName(int vk);
+struct Look { int body = 0, skin = 1, cloth = 0, glove = 0; }; constexpr int LOOK_N[4] = {5, 6, 10, 6}; // eigene Figur
 struct Settings {
+    std::wstring name; Look look;
     float sens = 1, volume = .8f, music = .6f, fov = 90, scale = 1; int hrtf = 1, fullscreen = 1; int best = 0, bestWave = 0;
     int reach = 0, mission = 0, scrap = 0, owned = 1, armor = 0, done = 0, levels[W_COUNT]{}; // Spielstand der Kampagne
     int diff = 1, view = 2, detail = 2, tex = 1, vsync = 1, keys[A_COUNT]; Settings() { for (int i = 0; i < A_COUNT; i++) keys[i] = ACTS[i].key; }
@@ -33,7 +36,7 @@ constexpr int PIER = 2, MISSIONS = 18, CHAPTERS = 7; struct Chapter { const wcha
 class Game {
 public:
     struct MapRect { float x0, z0, x1, z1; int kind; };
-    enum class State { Menu, Play, Shop, Pause, Options, Dead, Win, Map, Brief, Pick };
+    enum class State { Menu, Play, Shop, Pause, Options, Dead, Win, Map, Brief, Pick, Skin, Lobby };
     void init(Platform& p, Renderer& r, SpatialAudio& a, Ui& ui);
     void frame(float dt);
     bool quit = false, bot = false, headless = false; // bot: Selbsttest spielt automatisch
@@ -46,15 +49,17 @@ public:
     void debugSeed(uint32_t s) { rng_ = Rng(s); }
     void debugWeapon(int w) { wp_[w].owned = true; if (!wp_[w].ammo) wp_[w].ammo = wp_[w].mag; wp_[w].reserve = wp_[w].reserveMax; cur_ = w; swapT_ = 0; reload_ = -1; }
     void debugGoal() { nextGoal(); }
+    void netFrame(float dt); void netStop(); void netHost(bool local); bool netJoin(const std::wstring& c, bool local); std::wstring netText() const; void debugDown() { hp_ = 1; damage(500, pos_); }
     void debugShop(int sel) { shopSel_ = sel; }
     int mission() const { return mi_; } int goal() const { return goal_; } vec3 playerPos() const { return pos_; } World& world() { return world_; } bool driving() const { return drive_ >= 0; } void debugMap() { openMap(); } void debugPage(int p) { page_ = p; } int debugCar() const { return nearCar(); } const Mission& missionAt(int m) const { return missions_[m]; }
-    std::string stats() const; float dayTest = -1; bool freeze = false; std::function<void(Scene&, const mat4&)> debugDraw;
-    Zombies zombies; ViewModel vm; Settings set; float botGod = 0; void setMap(int m) { loadMap(m); }
+    void applyLook(); std::string stats() const; float dayTest = -1; bool freeze = false; std::function<void(Scene&, const mat4&)> debugDraw;
+    Net net; Zombies zombies; ViewModel vm; Settings set; float botGod = 0; void setMap(int m) { loadMap(m); }
 private:
-    struct Grenade { vec3 pos, vel; float t; };
-    struct Rocket { vec3 pos, vel; float t; };
+    struct Grenade { vec3 pos, vel; float t; bool ghost = false; }; // ghost: gehoert einem Mitspieler, nur zur Anzeige
+    struct Rocket { vec3 pos, vel; float t; bool ghost = false; };
     struct Casing { vec3 pos, vel; float t, a, spin; bool shell; };
-    struct Turret { vec3 pos; float yaw, cd, flash; int ammo; };
+    struct Turret { vec3 pos; float yaw, cd, flash; int ammo; bool ghost = false; };
+    struct Mate { bool on = false, down = false, light = false, duck = false, pass = false; std::wstring name; Look look; vec3 to, vel; float yaw = 0, pitch = 0, hp = 100, flash = 0, grace = 0, seen = 0, carV = 0, carYaw = 0; vec3 carPos; int gun = 0, car = -1, shots = -1; Zombie b; };
     std::vector<World::Place> places(const std::string& n) const; bool spawnPoint(float lo, float hi, vec3& out, bool hidden = true); void populate(float dt); void cars(float dt); void driveCar(float dt); void exitCar(); void openMap(); void drawMap(); void brief(); void pick(); void options(); int sp() const { return mi_ >= 0 ? missions_[mi_].special : -1; }
     int drive_ = -1, carNear_ = -1, page_ = 0, bind_ = -1, broke_ = 0; float carV_ = 0, carSteer_ = 0, popT_ = 0, briefT_ = 0, mapZoom_ = 1; vec2 mapPan_; std::vector<vec3> route_; vec3 routeTo_; std::vector<int> npcs_; VoiceId vCar_ = 0; float frameDt_ = 0, alarmT_ = 0, plumeT_ = 0; vec3 droneTgt_; int mapFor_ = -1; std::vector<MapRect> mapRects_; vec3 spot(float minD); int nearCar() const; int bestGun() const; std::wstring useKeyName() const { return keyName(set.keys[A_USE]); }
     void loadSounds(); void buildMeshes(); void buildMissions(); void resetRun();
@@ -67,12 +72,17 @@ private:
     void marker(vec3 p, const std::wstring& label, vec4 c); std::vector<vec3> marks_;
     VoiceId sfx(const Sound& s, vec3 p, float gain, float pitch = 1, float ref = 2, int prio = 2, vec3 vel = {}); VoiceId own(const Sound& s, float gain, float pitch = 1, vec3 at = {.1f, -.2f, -.4f});
     void say(const std::wstring& a, const std::wstring& b, float t) { msg_ = a; msg2_ = b; msgT_ = t; } void radio(const std::wstring& s) { radio_ = s; radioT_ = 0; radioLen_ = 4.5f + s.size() * .055f; }
+    // Online: der Gastgeber rechnet Infizierte und Auftraege, jeder Gast seine eigene Figur
+    bool guest() const { return net.role == Net::Guest; } bool coop() const { return net.role != Net::Off && inRun_; } float crowd() const; bool isLive() const { return st_ == State::Play || (coop() && (st_ == State::Shop || st_ == State::Map || st_ == State::Pause || (st_ == State::Options && back_ == State::Pause))); }
+    Mate mates_[Net::MAXP]; bool inRun_ = false, pass_ = false, codeBad_ = false; int epoch_ = 0, hitter_ = -1, fired_ = 0, ownDiff_ = -1, field_ = 0; float down_ = 0, sendT_ = 0, snapT_ = 0; std::wstring codeIn_; int focus_ = -1;
+    void netMsg(int from, NetReader& r); void netLeft(int i); void netStart(int to, bool fresh); void netState(int to); void putPlayer(NetWriter& w) const; void getPlayer(int i, NetReader& r, NetWriter* copy); void roster(); void moveMates(float dt); void putMates(); void throwMsg(int kind, vec3 p, vec3 v, float t); void guestMission(float dt); void boat(float dt); bool anyAlive() const; float playerDist(vec3 p) const; void boomFx(vec3 p); void reward(Kind k, bool head); void toMenu(); void getUp(); void mateCar(Mate& m, int car, bool pass);
+    Zombie avatar(const Look& l) const; void skinScreen(); void lobby(); bool field(float x, float y, float w, const std::wstring& label, std::wstring& v, size_t max, int id);
     float rnd(float a, float b) { return rng_.range(a, b); } bool campaign() const { return mi_ >= 0; }
 
     Platform* pf_; Renderer* rd_; SpatialAudio* au_; Ui* ui_; World world_; Scene sc_; Rng rng_{4711};
     State st_ = State::Menu, back_ = State::Menu; double clock_ = 0;
     // Spieler
-    vec3 pos_{0, 0, 14}, vel_; float yaw_ = 0, pitch_ = 0, eye_ = 1.68f, bobT_ = 0, bobA_ = 0, land_ = 0, stepD_ = 0, stamina_ = 1, sprintA_ = 0; bool ground_ = true, sprint_ = false, inside_ = false;
+    vec3 pos_{0, 0, 14}, vel_; float yaw_ = 0, pitch_ = 0, eye_ = 1.68f, bobT_ = 0, bobA_ = 0, land_ = 0, stepD_ = 0, stamina_ = 1, vault_ = 0, bodyH_ = 1.75f, sprintA_ = 0; bool ground_ = true, sprint_ = false, inside_ = false;
     float hp_ = 100, armor_ = 0, hpMax_ = 100, regen_ = 0, hurt_ = 0, stun_ = 0, hurtYaw_ = 0, hurtDir_ = 0, deadT_ = 0, heart_ = 0, fade_ = 0;
     // Waffen
     Weapon wp_[W_COUNT]; int cur_ = 0, next_ = -1; float cd_ = 0, reload_ = -1, ads_ = 0, kick_ = 0, kickP_ = 0, swapT_ = 0, muzzle_ = 0, hitMark_ = 0, swayX_ = 0, swayY_ = 0, spreadX_ = 0, slide_ = 0, melee_ = -1, toss_ = -1, useA_ = 0, slotT_ = 0; bool hitHead_ = false, hitKill_ = false, light_ = false, emptyReload_ = false, tossed_ = false, struck_ = false, pumped_ = true;

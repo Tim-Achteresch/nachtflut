@@ -100,7 +100,7 @@ void main(){
  vec3 mudC=vec3(.115,.085,.055)*(.6+.7*n2),blood=mix(vec3(.060,.006,.005),vec3(.018,.004,.004),n2),q=vec3(ax,lp.yz);
  float hd=0.; // Hoehe fuer kleine Vertiefungen
  if(vJ.w<-.5){ // gesunde Menschen
-  if(uKind==0){c*=vec3(1.02,.96,.92)*(.86+.18*n1);rough=.46;hd+=n3*.0005;}else if(uKind==1){c=mix(c,vec3(l),.55)*vJ.rgb*(1.05+.25*n1);rough=.82;hd+=n3*.0005;}else if(uKind==2){if(t.a<.42)discard;c*=.75+.4*vn3(vec3(lp.xz*420.,lp.y*30.));rough=.62;}else if(uKind==3)rough=.12;else rough=.4;
+  if(uKind==0){c*=vec3(1.02,.96,.92)*(.86+.18*n1)*mix(vec3(1.05,1.03,1.),vec3(.30,.205,.155),vI.w);rough=.46;hd+=n3*.0005;}else if(uKind==1){c=mix(c,vec3(l),.55)*vJ.rgb*(1.05+.25*n1);rough=.82;hd+=n3*.0005;}else if(uKind==2){if(t.a<.42)discard;c*=.75+.4*vn3(vec3(lp.xz*420.,lp.y*30.));rough=.62;}else if(uKind==3)rough=.12;else rough=.4;
  }else if(uKind==0){
   vec3 g=vec3(l)*vec3(1.10,1.0,.86);c=mix(c,g,.72)*(.40+.52*n1);c=mix(c,c*vec3(.72,.80,.70),smoothstep(.45,.7,vn3(lp*9.+s*2.)));c=mix(c,c*vec3(.75,.58,.66),smoothstep(.55,.75,fbm3(lp*12.+s*3.))*.8);
   float vein=pow(1.-abs(fbm3(lp*9.+s)*2.-.94),40.);c=mix(c,vec3(.07,.075,.09),vein*.55);
@@ -121,9 +121,9 @@ void main(){
  }else if(uKind==3){float cw=length(vU-.5);c=mix(c,vec3(.55,.52,.44),.45)*mix(1.,.55,n1);c=mix(c,vec3(.30,.05,.03),smoothstep(.40,.65,n2)*.5);rough=.16;e=vec3(.030,.030,.024)*(1.-post.w)*vJ.w;
  }else if(uKind==4){c=c*vec3(.62,.50,.30)*(.5+.6*n1);c=mix(c,blood,smoothstep(.40,.6,n2)*.8*vI.w);rough=.3;
  }else if(uKind==5){ // Jackenaermel: grob gewebter Stoff
-  float we=sin(lp.y*2600.+lp.x*1100.)*sin(lp.z*2600.-lp.x*900.);c=vec3(.060,.066,.050)*(.75+.5*n1)*(1.+.10*we);c=mix(c,mudC*.6,mud*.35);rough=.88;hd+=we*.00012+n2*.0028+n1*.006;
- }else if(uKind==6){c=vec3(.024,.024,.026)*(.7+.7*n2);float se=abs(fract(lp.x*31.+lp.y*22.)-.5);c*=mix(1.,.6,smoothstep(.06,.0,se));rough=.58+.2*n2;hd+=n3*.0003+n2*.0016;
- }else{c=c*vec3(.86,.80,.76)*(.75+.35*n1);c=mix(c,mudC*.8,mud*.35);rough=.48;hd+=n3*.0002;}
+  float we=sin(lp.y*2600.+lp.x*1100.)*sin(lp.z*2600.-lp.x*900.);c=vJ.rgb*.15*(.75+.5*n1)*(1.+.10*we);c=mix(c,mudC*.6,mud*.35);rough=.88;hd+=we*.00012+n2*.0028+n1*.006;
+ }else if(uKind==6){int gl=int(vJ.w+.5);c=gl==0?vec3(.024,.024,.026):gl==1?vec3(.115,.058,.028):gl==2?vec3(.060,.068,.038):gl==3?vec3(.23,.175,.11):gl==4?vec3(.13,.135,.14):vec3(.26,.06,.03);c*=.7+.7*n2;float se=abs(fract(lp.x*31.+lp.y*22.)-.5);c*=mix(1.,.6,smoothstep(.06,.0,se));rough=.58+.2*n2;hd+=n3*.0003+n2*.0016;
+ }else{c=c*vec3(.86,.80,.76)*(.75+.35*n1)*mix(vec3(1.05,1.03,1.),vec3(.30,.205,.155),vI.w);c=mix(c,mudC*.8,mud*.35);rough=.48;hd+=n3*.0002;}
  if((uKind<3||uKind>4)&&dist<9.){vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);vec3 gr=sign(det)*(dFdx(hd)*r1+dFdy(hd)*r2);n=normalize(abs(det)*n-gr*smoothstep(9.,4.,dist)*.8);}
  float wet=(1.-post.w)*(1.-indoor(vW));rough*=1.-(uKind==2?.05:.14)*wet;c*=1.-.2*wet;e+=vI.y*vec3(.05,.012,.008);
  oA=vec4(max(c,vec3(0)),metal);oN=vec4(n,clamp(rough,.05,1.));oE=e;}

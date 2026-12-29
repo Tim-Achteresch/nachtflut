@@ -9,6 +9,7 @@ struct Input {
     float mdx = 0, mdy = 0;    // rohe Mausbewegung dieses Bildes
     float mx = 0, my = 0;      // Cursor in Fensterkoordinaten
     int wheel = 0;
+    std::wstring text;          // getippte Zeichen, 8 = Ruecktaste
 };
 
 class Platform {

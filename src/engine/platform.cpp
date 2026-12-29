@@ -58,6 +58,7 @@ LRESULT CALLBACK Platform::proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         if (w == VK_F4 && msg == WM_SYSKEYDOWN) { p->quit_ = true; return 0; }
         if (w < 256) key((int)w, true);
         return 0;
+    case WM_CHAR: if ((w >= 32 && w < 256 && w != 127) || w == 8) p->in.text += (wchar_t)w; return 0;
     case WM_KEYUP: case WM_SYSKEYUP: if (w < 256) key((int)w, false); return 0;
     case WM_LBUTTONDOWN: key(VK_LBUTTON, true); SetCapture(h); return 0;
     case WM_LBUTTONUP: key(VK_LBUTTON, false); ReleaseCapture(); return 0;
@@ -113,7 +114,7 @@ bool Platform::create(const wchar_t* title, int w, int h, bool hidden) {
     return true;
 }
 bool Platform::pump() {
-    memset(in.pressed, 0, sizeof in.pressed); in.mdx = in.mdy = 0; in.wheel = 0; lostFocus = false;
+    memset(in.pressed, 0, sizeof in.pressed); in.mdx = in.mdy = 0; in.wheel = 0; in.text.clear(); lostFocus = false;
     MSG m;
     while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
     if (captured_) { RECT r; GetWindowRect(hwnd_, &r); SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2); }
