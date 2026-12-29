@@ -47,8 +47,9 @@ void Renderer::init() {
     pPart_ = program("particles", PART_VS, PART_FS); pDown_ = program("down", FULL_VS, DOWN_FS); pUp_ = program("up", FULL_VS, UP_FS);
     pTone_ = program("tone", FULL_VS, TONE_FS); pFxaa_ = program("fxaa", FULL_VS, FXAA_FS);
     { // Oberflaechen als Texturfelder; Reihenfolge wie LAYER im Shader
-        const char* T[16] = {"worn_asphalt", "worn_corrugated_iron", "concrete_wall_006", "red_bricks_04", "weathered_planks", "rusty_metal_02", "damaged_plaster", "decrepit_wallpaper", "wood_floor_worn", "weathered_plank_siding", "grey_roof_tiles", "green_metal_rust", "brown_mud_leaves_01", "worn_plaster_wall", "wood_peeling_paint_weathered", "damaged_concrete_floor"};
-        auto arr = [&](const char* k, bool c) { std::vector<std::string> f; for (auto n : T) f.push_back(assetPath(std::string("tex\\") + n + "_" + k + ".jpg")); return loadTextureArray(f, c, 1024); };
+        const char* T[31] = {"worn_asphalt", "worn_corrugated_iron", "concrete_wall_006", "red_bricks_04", "weathered_planks", "rusty_metal_02", "damaged_plaster", "decrepit_wallpaper", "wood_floor_worn", "weathered_plank_siding", "grey_roof_tiles", "green_metal_rust", "brown_mud_leaves_01", "worn_plaster_wall", "wood_peeling_paint_weathered", "damaged_concrete_floor",
+            "asphalt_02", "brick_pavement_02", "concrete_pavement", "yellow_bricks", "rectangular_facade_tiles", "concrete_panels", "large_grey_tiles", "dirty_carpet", "floor_tiles_06", "painted_plaster_wall", "metal_plate", "hangar_concrete_floor", "laminate_floor_02", "white_bricks", "grey_plaster_02"};
+        auto arr = [&](const char* k, bool c) { std::vector<std::string> f; for (auto n : T) f.push_back(assetPath(std::string("tex\\") + n + "_" + k + ".jpg")); return loadTextureArray(f, c, 2048); };
         arrD_ = arr("diff", true); arrN_ = arr("nor", false); arrM_ = arr("arm", false);
         auto one = [](uint8_t r, uint8_t g, uint8_t b) { GLuint t; uint8_t p[4] = {r, g, b, 255}; glCreateTextures(GL_TEXTURE_2D, 1, &t); glTextureStorage2D(t, 1, GL_RGBA8, 1, 1); glTextureSubImage2D(t, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p); return t; };
         flat_ = one(128, 128, 255); white_ = one(255, 255, 255);
@@ -76,6 +77,15 @@ template <class V> static GpuMesh uploadBase(const MeshData<V>& m) {
     return g;
 }
 GpuMesh Renderer::upload(const MeshData<Vertex>& m) { return uploadBase(m); }
+void Renderer::setWorld(const MeshData<Vertex>& m) { // Dreiecke nach 24-m-Kacheln ordnen
+    constexpr int N = 64; constexpr float S = 24, O = -N * S / 2; std::vector<std::vector<uint32_t>> c(N * N); std::vector<uint32_t> far; MeshData<Vertex> d; d.v = m.v; chunks_.clear();
+    for (size_t i = 0; i + 2 < m.i.size(); i += 3) { vec3 a = m.v[m.i[i]].p, b = m.v[m.i[i + 1]].p, e = m.v[m.i[i + 2]].p, q = (a + b + e) / 3.f; auto& t = c[(int)clampf((q.z - O) / S, 0, N - 1) * N + (int)clampf((q.x - O) / S, 0, N - 1)]; t.insert(t.end(), {m.i[i], m.i[i + 1], m.i[i + 2]}); }
+    for (auto& t : c) if (!t.empty()) { Chunk k; k.first = (uint32_t)d.i.size(); k.count = (GLsizei)t.size(); k.lo = {1e9f, 1e9f, 1e9f}; k.hi = {-1e9f, -1e9f, -1e9f}; for (auto i : t) { k.lo = vmin(k.lo, m.v[i].p); k.hi = vmax(k.hi, m.v[i].p); } d.i.insert(d.i.end(), t.begin(), t.end()); chunks_.push_back(k); }
+    world_ = uploadBase(d);
+}
+static bool boxVisible(const mat4& vp, vec3 lo, vec3 hi, bool depth) { // Kasten gegen die Ebenen des Sichtkoerpers
+    const float* m = vp.m; for (int k = 0; k < (depth ? 6 : 4); k++) { int ax = k / 2; float s = k & 1 ? -1.f : 1.f; vec3 n(m[3] + s * m[ax], m[7] + s * m[4 + ax], m[11] + s * m[8 + ax]); float d = m[15] + s * m[12 + ax]; vec3 p(n.x > 0 ? hi.x : lo.x, n.y > 0 ? hi.y : lo.y, n.z > 0 ? hi.z : lo.z); if (dot(n, p) + d < 0) return false; } return true;
+}
 
 GLuint Renderer::target(GLenum fmt, int w, int h, bool linear) {
     GLuint t; glCreateTextures(GL_TEXTURE_2D, 1, &t); glTextureStorage2D(t, 1, fmt, w, h); GLint f = linear ? GL_LINEAR : GL_NEAREST;
@@ -114,7 +124,7 @@ void Renderer::geometry(const Scene& s, const mat4& vp, bool shadow, vec3 center
     GLuint p = shadow ? pStaticD_ : pStatic_; use(p); mat4 id;
     glUniformMatrix4fv(loc(p, "uVP"), 1, GL_FALSE, vp.m); glUniformMatrix4fv(loc(p, "uModel"), 1, GL_FALSE, id.m); glUniform1f(loc(p, "uGlow"), 0);
     if (!shadow) glUniform1f(loc(p, "uWorldPat"), 1);
-    glBindVertexArray(world_.vao); glDrawElements(GL_TRIANGLES, world_.count, GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(world_.vao); { static std::vector<GLsizei> n; static std::vector<const void*> o; n.clear(); o.clear(); for (auto& c : chunks_) { if (!boxVisible(vp, c.lo, c.hi, !shadow)) continue; if (!shadow) { vec3 q = vmax(vmax(c.lo - s.camPos, s.camPos - c.hi), vec3()); if (length(q) > s.viewDist && c.hi.y - s.camPos.y < length(q) * .12f) continue; } if (!n.empty() && (uintptr_t)o.back() + n.back() * 4ull == c.first * 4ull) n.back() += c.count; else { n.push_back(c.count); o.push_back((const void*)(uintptr_t)(c.first * 4ull)); } } if (!n.empty()) glMultiDrawElements(GL_TRIANGLES, n.data(), GL_UNSIGNED_INT, o.data(), (GLsizei)n.size()); }
     if (!shadow) glUniform1f(loc(p, "uWorldPat"), 0);
     for (auto& it : s.items) {
         if (shadow && (!it.shadow || length(it.model.point({}) - center) > radius)) continue;
@@ -125,7 +135,7 @@ void Renderer::geometry(const Scene& s, const mat4& vp, bool shadow, vec3 center
     p = shadow ? pPropD_ : pProp_; use(p); glUniformMatrix4fv(loc(p, "uVP"), 1, GL_FALSE, vp.m); const GLint lm = loc(p, "uModel"), lt = loc(p, "uTint"), lp = loc(p, "uMat"); bool cull = true;
     auto prop = [&](const PropDraw& d) {
         vec3 c = d.m.point((d.model->lo + d.model->hi) * .5f); float r = length(d.model->hi - d.model->lo) * .5f * d.scale;
-        if (shadow) { if (!d.shadow || r < .28f || length(c - center) > radius + r) return; } else { vec3 v = c - s.camPos; float z = dot(v, s.camFwd); if (z < -r) return; float side = sqrtf(std::max(0.f, dot(v, v) - z * z)); if (side > z * coneTan_ + r * coneK_) return; if (r / std::max(z, .1f) < .004f) return; }
+        if (shadow) { if (!d.shadow || r < .28f || length(c - center) > radius + r) return; } else { vec3 v = c - s.camPos; float z = dot(v, s.camFwd); if (z < -r) return; float side = sqrtf(std::max(0.f, dot(v, v) - z * z)); if (side > z * coneTan_ + r * coneK_) return; if (r / std::max(z, .1f) < .0045f * s.detail) return; }
         glUniformMatrix4fv(lm, 1, GL_FALSE, d.m.m); if (!shadow) glUniform3f(lt, d.tint.x, d.tint.y, d.tint.z);
         for (auto& q : d.model->parts) { if (!shadow || q.mat.alpha) glBindTextureUnit(0, q.mat.diff ? q.mat.diff : white_); if (!shadow) { glBindTextureUnit(1, q.mat.nor ? q.mat.nor : flat_); glBindTextureUnit(2, q.mat.arm ? q.mat.arm : white_); } glUniform4f(lp, q.mat.metal, q.mat.rough, q.mat.alpha, q.mat.arm ? 1.f : 0.f); if (cull == q.mat.alpha) { cull = !cull; if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE); } glBindVertexArray(q.mesh.vao); glDrawElements(GL_TRIANGLES, q.mesh.count, GL_UNSIGNED_INT, nullptr); }
     };
@@ -141,7 +151,7 @@ std::string Renderer::timings() { std::string r; GLuint64 p = 0; for (auto& m : 
 void Renderer::render(const Scene& s) {
     frame_++; marks_.clear(); used_ = 0; mark("start");
     FrameUbo f{}; float asp = float(w_) / h_;
-    f.view = lookAt(s.camPos, s.camPos + s.camFwd, s.camUp); f.proj = perspective(2 * atanf(tanf(rad(s.fov) / 2) * 9 / 16), asp, .05f, 420); // fov = horizontal bei 16:9
+    f.view = lookAt(s.camPos, s.camPos + s.camFwd, s.camUp); f.proj = perspective(2 * atanf(tanf(rad(s.fov) / 2) * 9 / 16), asp, .05f, 600); // fov = horizontal bei 16:9
     f.viewProj = f.proj * f.view; f.invViewProj = inverse(f.viewProj);
     vec3 md = normalize(s.sunDir); { float th = tanf(rad(s.fov) / 2), tv = th * 9 / 16; coneTan_ = sqrtf(th * th + tv * tv); coneK_ = sqrtf(1 + coneTan_ * coneTan_); }
     float R = 48; vec3 c = s.camPos + vec3(s.camFwd.x, 0, s.camFwd.z) * 22; // Ausschnitt an Schattentexel einrasten, sonst flimmern die Kanten

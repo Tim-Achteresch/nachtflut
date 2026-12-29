@@ -64,7 +64,7 @@ void main(){vec4 w=uModel*vec4(aP,1);vW=w.xyz;vN=mat3(uModel)*aN;vU=aU;gl_Positi
 static const char* PROPDEPTH_FS = R"(
 in vec2 vU;uniform vec4 uMat;layout(binding=0) uniform sampler2D tD;void main(){if(uMat.z>.5&&texture(tD,vU).a<.45)discard;}
 )";
-#define NFL_TANGENT "vec3 bump(vec3 n,vec3 p,vec2 u,vec3 t){t=t*2.-1.;vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(u),d=dFdy(u);vec3 q=cross(b,n),r=cross(n,a),T=q*c.x+r*d.x,B=q*c.y+r*d.y;float m=1./sqrt(max(max(dot(T,T),dot(B,B)),1e-20));return normalize(T*m*t.x-B*m*t.y+n*max(t.z,.05));}\n"
+#define NFL_TANGENT "vec3 bump(vec3 n,vec3 p,vec2 u,vec3 t){t.xy=t.xy*2.-1.;t.z=sqrt(max(1.-dot(t.xy,t.xy),0.));vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(u),d=dFdy(u);vec3 q=cross(b,n),r=cross(n,a),T=q*c.x+r*d.x,B=q*c.y+r*d.y;float m=1./sqrt(max(max(dot(T,T),dot(B,B)),1e-20));return normalize(T*m*t.x-B*m*t.y+n*max(t.z,.05));}\n"
 static const char* PROP_FS = NFL_TANGENT R"(
 in vec3 vW,vN;in vec2 vU;uniform vec3 uTint;uniform vec4 uMat;
 layout(binding=0) uniform sampler2D tD;layout(binding=1) uniform sampler2D tN;layout(binding=2) uniform sampler2D tM;
@@ -148,11 +148,11 @@ void main(){
  vec3 n=normalize(vN),ln=normalize(vLN),lp=vL,c=vC;int m=vM;
  float dist=length(vW-camPos.xyz),t=camPos.w,rough=.6,metal=0.;vec3 e=vec3(0);
  // Fotografierte Oberflaechen: eben projiziert, Farbe c gibt den Grundton vor
- int L=m<=5?m:m==23?4:m>=15&&m<=24?m-9:m==25?3:-1;float ao=1.;vec3 tx=vec3(0);
- if(L>=0){const float SZ[16]=float[16](3.2,2.2,3.2,2.0,2.2,1.9,2.6,2.4,1.9,2.4,2.2,1.8,2.8,3.0,2.0,3.2);vec3 a=abs(ln),U,B;vec2 q;if(a.y>a.x&&a.y>a.z){q=lp.xz;U=vec3(1,0,0);B=vec3(0,0,1);}else if(a.x>a.z){q=lp.zy;U=vec3(0,0,1);B=vec3(0,1,0);}else{q=lp.xy;U=vec3(1,0,0);B=vec3(0,1,0);}
-    vec2 u=vec2(q.x,-q.y)/SZ[L];float la=float(L);tx=texture(tArrD,vec3(u,la)).rgb;vec3 tn=texture(tArrN,vec3(u,la)).xyz*2.-1.,ar=texture(tArrM,vec3(u,la)).xyz;ao=ar.r;rough=ar.g;
+ int L=m<=5?m:m==23?4:m>=15&&m<=24?m-9:m==25?3:m>=31&&m<=45?m-15:-1;float ao=1.;vec3 tx=vec3(0);
+ if(L>=0){const float SZ[31]=float[31](3.2,2.2,3.2,2.0,2.2,1.9,2.6,2.4,1.9,2.4,2.2,1.8,2.8,3.0,2.0,3.2,3.,2.,2.4,2.2,3.2,3.6,2.4,2.4,1.8,2.6,1.6,5.,2.,2.2,2.6);vec3 a=abs(ln),U,B;vec2 q;if(a.y>a.x&&a.y>a.z){q=lp.xz;U=vec3(1,0,0);B=vec3(0,0,1);}else if(a.x>a.z){q=lp.zy;U=vec3(0,0,1);B=vec3(0,1,0);}else{q=lp.xy;U=vec3(1,0,0);B=vec3(0,1,0);}
+    vec2 u=vec2(q.x,-q.y)/SZ[L];float la=float(L);tx=texture(tArrD,vec3(u,la)).rgb;vec3 tn=vec3(texture(tArrN,vec3(u,la)).xy*2.-1.,0);tn.z=sqrt(max(1.-dot(tn.xy,tn.xy),0.));vec3 ar=texture(tArrM,vec3(u,la)).xyz;ao=ar.r;rough=ar.g;
   // zweite, gedrehte Abtastung gegen sichtbare Wiederholung auf grossen Flaechen
-  if(m==0||m==21||m==2){vec2 v2=mat2(.8,.6,-.6,.8)*u*.37+.31;float k=smoothstep(.35,.65,fbm2(q*.21));tx=mix(tx,texture(tArrD,vec3(v2,la)).rgb,k*.65);}
+  if(m==0||m==21||m==2||m==31||m==33||m==42){vec2 v2=mat2(.8,.6,-.6,.8)*u*.37+.31;float k=smoothstep(.35,.65,fbm2(q*.21));tx=mix(tx,texture(tArrD,vec3(v2,la)).rgb,k*.65);}
   vec3 pn=normalize(ln*max(tn.z,.2)+(U*tn.x+B*tn.y)*1.15);vec3 v=cross(ln,n);float cs=dot(ln,n);n=cs>.9999?pn:cs<-.999?-pn:normalize(pn*cs+cross(v,pn)+v*dot(v,pn)/(1.+cs));
   if(m==23)tx=vec3(dot(tx,vec3(.333)))*1.9+.05;
   if(m<15){vec3 mean=textureLod(tArrD,vec3(u,la),9.).rgb;c*=mix(vec3(dot(tx,vec3(.333))/max(dot(mean,vec3(.333)),.02)),tx/max(mean,vec3(.02)),.6);}else c*=tx;c*=mix(.55,1.,ao);}
@@ -160,7 +160,7 @@ void main(){
 
  // Relief: Hoehenfunktion numerisch ableiten
  float fade=exp(-dist*(m==1?.03:.10));
- if(L<0&&m!=30&&m!=6&&m!=10&&m!=11&&m!=26&&m!=28&&m!=29&&fade>.02){
+ if(L<0&&m<46&&m!=30&&m!=6&&m!=10&&m!=11&&m!=26&&m!=28&&m!=29&&fade>.02){
   vec3 up=abs(ln.y)<.9?vec3(0,1,0):vec3(1,0,0),T=normalize(cross(up,ln)),B=cross(ln,T);float ep=(m==7||m==8)?.004:.006;
   float h0=height(m,lp,ln),hx=height(m,lp+T*ep,ln),hy=height(m,lp+B*ep,ln);
   vec3 g=(T*(hx-h0)+B*(hy-h0))/ep;vec3 pn=normalize(ln-g*fade*(m==7?.9:.8));
@@ -168,7 +168,7 @@ void main(){
   vec3 v=cross(ln,n);float cs=dot(ln,n);n=cs>.9999?pn:cs<-.999?-pn:normalize(pn*cs+cross(v,pn)+v*dot(v,pn)/(1.+cs));}
  vec2 q=planar(lp,ln);
  float big=fbm3(lp*.55+c*9.),mid=fbm3(lp*2.7);
- if(m==0||m==28){if(m==28){float wa=smoothstep(.35,.6,fbm2(q*3.));c=vec3(.42,.41,.37)*(.7+.5*mid);rough=.7;if(wa>.55)discard;}c*=.8+.4*mid;
+ if(m==0||m==28||m==31){if(m==28){float wa=smoothstep(.35,.6,fbm2(q*3.));c=vec3(.42,.41,.37)*(.7+.5*mid);rough=.7;if(wa>.55)discard;}c*=.8+.4*mid;
   float pd=puddle(vW.xz)*smoothstep(.8,.95,ln.y);pd*=1.-indoor(vW);rough=mix(rough*mix(.72,.95,post.w),.035,pd);c*=mix(1.,.35,pd);
   if(pd>.01&&dist<28.){vec2 rp=vW.xz*2.6;vec2 id=floor(rp),f=fract(rp)-.5;float h=h21(id),ph=fract(t*1.3+h),r=length(f+(.3*vec2(h,fract(h*7.))-.15));
    float w=sin((r-ph*.5)*50.)*exp(-abs(r-ph*.5)*26.)*(1.-ph);n=normalize(mix(n,normalize(vec3(0,1,0)+vec3(normalize(f+1e-4)*w*.22,0).xzy),pd));}
@@ -177,6 +177,10 @@ void main(){
  }else if(m==3||m==4){c*=.7+.5*mid;
  }else if(m==5){metal=.35;c*=.8+.4*mid;
  }else if(m>=15&&m<=25){if(m==18||m==15||m==22||m==25)c*=(.62+.6*mid)*(1.-.4*smoothstep(.5,.9,vn2(vec2(q.x*2.1,q.y*.25))));else c*=.75+.45*mid;if(m==20)metal=.3;
+ }else if(m>=32&&m<=45){c*=.72+.5*mid;if(m>=34&&m<=36||m==40||m==44||m==45)c*=1.-.35*smoothstep(.5,.9,vn2(vec2(q.x*2.1,q.y*.22)));if(m==41)metal=.45;
+ }else if(m==46){float d=smoothstep(.45,.75,fbm3(lp*vec3(3.,5.,3.))+.35*smoothstep(.9,.1,lp.y));c=mix(c*(.85+.2*mid),vec3(.10,.085,.065),d*.55);float ru=smoothstep(.70,.76,fbm3(lp*4.3+9.));c=mix(c,vec3(.10,.035,.012),ru);rough=mix(mix(.22,.62,d),.9,ru);metal=.25*(1.-ru)*(1.-d);
+ }else if(m==47){vec2 g=vec2(2.6,3.2),id=floor(q/g),f=fract(q/g);float w=step(.14,f.x)*step(f.x,.86)*step(.22,f.y)*step(f.y,.84)*step(abs(ln.y),.5);float h=h21(id+floor(c.xy*90.));float br=step(.80,h),mu=step(abs(f.x-.5),.02);vec3 wc=mix(vec3(.018,.024,.030),vec3(.004),br);c=mix(c*(.7+.5*mid)*(1.-.3*smoothstep(.4,.9,vn2(vec2(q.x*1.7,q.y*.15)))),wc,w*(1.-mu));rough=mix(.85,mix(.10,.8,br),w);float lit=step(.965,h21(id*1.7+floor(c.zx*70.)))*w*(1.-post.w);e=lit*vec3(.9,.55,.24)*.5;
+ }else if(m==48){c*=.7+.6*vn3(lp*60.);rough=.8;
  }else if(m==26){c=vec3(.105,.130,.128);rough=.07+.35*smoothstep(.45,.7,mid);c+=vec3(.05,.045,.035)*smoothstep(.45,.7,mid);
  }else if(m==27){c*=.85+.3*vn3(lp*40.);rough=.52+.12*vn3(lp*900.);float ed=step(.1,vI.w);c=mix(c,c*1.7+.008,ed*.5);
  }else if(m==6){e=c*(1.+vI.y);c=vec3(0);rough=.4;

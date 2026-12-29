@@ -23,7 +23,7 @@ struct Scene {
     vec3 flashPos, flashDir{0, 0, -1}; float flash = 0;
     vec3 beamPos; float beamAngle = 0, beam = 0;
     float hurt = 0, stun = 0, desat = 0, fade = 0;
-    bool rain = true;
+    bool rain = true; float viewDist = 260, detail = 1; // Sichtweite, Grenze fuer kleine Objekte
     std::vector<PointLight> lights;
     std::vector<DrawItem> items;
     std::vector<PropDraw> props;
@@ -40,7 +40,7 @@ public:
     void init();
     void resize(int w, int h, float scale);
     GpuMesh upload(const MeshData<Vertex>& m);
-    void setWorld(const MeshData<Vertex>& m) { world_ = upload(m); }
+    void setWorld(const MeshData<Vertex>& m);
     void render(const Scene& s);
     void present(Ui& ui, bool toScreen);
     void readPixels(std::vector<unsigned char>& rgb);
@@ -66,7 +66,7 @@ private:
     static constexpr int BLOOM = 6;
     GLuint tB_[BLOOM], fB_[BLOOM]; int bw_[BLOOM], bh_[BLOOM];
     int w_ = 0, h_ = 0, outW_ = 0, outH_ = 0; unsigned frame_ = 0; float coneTan_ = 1, coneK_ = 1.4f;
-    GpuMesh world_;
+    GpuMesh world_; struct Chunk { uint32_t first; GLsizei count; vec3 lo, hi; }; std::vector<Chunk> chunks_;
 };
 
 // Einfache 2D-Oberflaeche: Rechtecke und Text (Schriftatlas ueber GDI)

@@ -15,6 +15,7 @@ struct Model { std::vector<ModelPart> parts; vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f
 std::string assetPath(const std::string& rel);                        // assets/ neben der EXE oder im Projektordner
 bool decodeImage(const std::string& file, int& w, int& h, std::vector<uint8_t>& rgba, int forceSize = 0);
 void prefetchImages(); // alle Bilder im Hintergrund dekodieren
+void setTextureDetail(int skipMips); // vor dem Laden: 0 volle Schaerfe, 1 halbe
 GLuint loadTexture(const std::string& file, bool srgb);               // mit Mipmaps, wird zwischengespeichert
 GLuint loadTextureArray(const std::vector<std::string>& files, bool srgb, int size);
 Model loadModel(const std::string& name);
