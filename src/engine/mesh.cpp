@@ -20,7 +20,7 @@ void MeshBuilder::box(vec3 lo, vec3 hi, float h) {
             if (h <= 0) continue;
             for (int t = -1; t <= 1; t += 2) { // Fase zwischen Achse a und u
                 auto Q = [&](bool onA, float sv) { vec3 p; p[a] = c[a] + s * (e[a] - (onA ? 0 : h)); p[u] = c[u] + t * (e[u] - (onA ? h : 0)); p[v] = c[v] + sv * (e[v] - h); return p; };
-                face(Q(true, -1), Q(true, 1), Q(false, 1), Q(false, -1));
+                mat += .25f; face(Q(true, -1), Q(true, 1), Q(false, 1), Q(false, -1)); mat -= .25f; // Fase merken: blanke Kanten im Shader
             }
         }
     }
@@ -90,3 +90,23 @@ void surfaceNets(const Sdf& f, vec3 lo, vec3 hi, float cell, std::vector<vec3>& 
         }
     }
 }
+
+// ---------------------------------------------------------------- Profile
+static float area2(const std::vector<vec2>& p) { float a = 0; for (size_t i = 0; i < p.size(); i++) { auto& q = p[(i + 1) % p.size()]; a += p[i].x * q.y - q.x * p[i].y; } return a; }
+void MeshBuilder::extrude(std::vector<vec2> P, float x0, float x1, float bv) {
+    if (area2(P) < 0) std::reverse(P.begin(), P.end()); int n = (int)P.size(); if (x0 > x1) std::swap(x0, x1); std::vector<vec2> N(n), Q(n);
+    for (int i = 0; i < n; i++) { vec2 a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n]; float ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y, lu = sqrtf(ux * ux + uy * uy) + 1e-9f, lv = sqrtf(vx * vx + vy * vy) + 1e-9f; float nx = uy / lu + vy / lv, ny = -ux / lu - vx / lv, l = nx * nx + ny * ny; float k = 2 / std::max(l, .7f); N[i] = {nx * k, ny * k}; Q[i] = {b.x - N[i].x * bv * 1.0f, b.y - N[i].y * bv * 1.0f}; }
+    auto pt = [](vec2 p, float x) { return vec3(x, p.y, p.x); };
+    auto face = [&](vec3 a, vec3 b, vec3 c, vec3 e, vec3 out) { if (dot(cross(c - a, e - b), out) >= 0) quad(a, b, c, e); else quad(e, c, b, a); };
+    for (int i = 0; i < n; i++) { int j = (i + 1) % n; vec3 o = normalize(vec3(0, -(P[j].x - P[i].x), P[j].y - P[i].y)); face(pt(P[i], x0 + bv), pt(P[j], x0 + bv), pt(P[j], x1 - bv), pt(P[i], x1 - bv), o); if (bv > 0) { mat += .25f; face(pt(P[i], x0 + bv), pt(P[j], x0 + bv), pt(Q[j], x0), pt(Q[i], x0), o + vec3(-1, 0, 0)); face(pt(P[i], x1 - bv), pt(P[j], x1 - bv), pt(Q[j], x1), pt(Q[i], x1), o + vec3(1, 0, 0)); mat -= .25f; } }
+    std::vector<int> id(n); for (int i = 0; i < n; i++) id[i] = i; auto cr = [&](vec2 a, vec2 b, vec2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }; std::vector<int> T; int guard = 0; // Ohren abschneiden
+    while (id.size() > 2 && guard++ < 4000) { int m = (int)id.size(); bool cut = false; for (int i = 0; i < m; i++) { vec2 a = Q[id[(i + m - 1) % m]], b = Q[id[i]], c = Q[id[(i + 1) % m]]; if (cr(a, b, c) <= 1e-12f) { if (fabsf(cr(a, b, c)) <= 1e-12f) { id.erase(id.begin() + i); cut = true; break; } continue; } bool in = false; for (int k = 0; k < m && !in; k++) { if (k == i || k == (i + 1) % m || k == (i + m - 1) % m) continue; vec2 p = Q[id[k]]; in = cr(a, b, p) > 0 && cr(b, c, p) > 0 && cr(c, a, p) > 0; } if (in) continue; T.insert(T.end(), {id[(i + m - 1) % m], id[i], id[(i + 1) % m]}); id.erase(id.begin() + i); cut = true; break; } if (!cut) break; }
+    for (int s = 0; s < 2; s++) { float x = s ? x1 : x0; vec3 nn = normalize(xf.dir({s ? 1.f : -1.f, 0, 0})); uint32_t o = (uint32_t)d.v.size(); for (auto& q : Q) d.v.push_back({xf.point(pt(q, x)), nn, color, mat}); for (size_t k = 0; k < T.size(); k += 3) { vec3 a = pt(Q[T[k]], x), b = pt(Q[T[k + 1]], x), c = pt(Q[T[k + 2]], x); bool f = (cross(b - a, c - a).x > 0) == (s == 1); d.i.insert(d.i.end(), {o + T[k], o + (f ? T[k + 1] : T[k + 2]), o + (f ? T[k + 2] : T[k + 1])}); } }
+}
+void MeshBuilder::strip(const std::vector<vec2>& p, float t, float x0, float x1, float bv) {
+    std::vector<vec2> a, b; int n = (int)p.size(); for (int i = 0; i < n; i++) { vec2 q = p[std::max(0, i - 1)], r = p[std::min(n - 1, i + 1)]; float dx = r.x - q.x, dy = r.y - q.y, l = sqrtf(dx * dx + dy * dy) + 1e-9f; a.push_back({p[i].x - dy / l * t / 2, p[i].y + dx / l * t / 2}); b.push_back({p[i].x + dy / l * t / 2, p[i].y - dx / l * t / 2}); }
+    a.insert(a.end(), b.rbegin(), b.rend()); extrude(a, x0, x1, bv);
+}
+void MeshBuilder::lathe(vec3 a, vec3 ax, const std::vector<vec2>& p, int seg) { ax = normalize(ax); for (size_t i = 0; i + 1 < p.size(); i++) { vec3 A = a + ax * p[i].x, B = a + ax * p[i + 1].x; if (fabsf(p[i + 1].x - p[i].x) < 1e-6f) { // Ringflaeche
+            vec3 t = fabsf(ax.y) < .9f ? vec3(0, 1, 0) : vec3(1, 0, 0), u = normalize(cross(t, ax)), w = cross(ax, u); vec3 out = p[i + 1].y < p[i].y ? ax : -ax; for (int k = 0; k < seg; k++) { float g = 2 * PI * k / seg, h = 2 * PI * (k + 1) / seg; vec3 r = u * cosf(g) + w * sinf(g), s = u * cosf(h) + w * sinf(h); vec3 q0 = A + r * p[i].y, q1 = A + s * p[i].y, q2 = A + s * p[i + 1].y, q3 = A + r * p[i + 1].y; if (dot(cross(q2 - q0, q3 - q1), out) >= 0) quad(q0, q1, q2, q3); else quad(q3, q2, q1, q0); } }
+        else cyl(A, B, p[i].y, p[i + 1].y, seg, false); } }

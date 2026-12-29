@@ -1,127 +1,116 @@
 #include "zombies.h"
+#include "../engine/platform.h"
 
-static const vec3 J[B_COUNT] = {{0, .98f, 0}, {0, 1.10f, 0}, {0, 1.52f, -.01f}, {-.19f, 1.42f, 0}, {-.33f, 1.17f, 0}, {.19f, 1.42f, 0}, {.33f, 1.17f, 0}, {-.10f, .94f, 0}, {-.115f, .50f, 0}, {.10f, .94f, 0}, {.115f, .50f, 0}, {-.12f, .09f, .01f}, {.12f, .09f, .01f}};
-static const int PARENT[B_COUNT] = {-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9, 8, 10};
-
-// Blickrichtung des Koerpers ist -Z.
-struct Body { float fat, limb; Kind kind; };
-static float sdBody(vec3 p, const Body& b, float d[B_COUNT]) {
-    float f = b.fat, l = b.limb; vec3 m(fabsf(p.x), p.y, p.z); bool L = p.x < 0;
-    for (int i = 0; i < B_COUNT; i++) d[i] = 10;
-    d[B_PELVIS] = smin(sdEllipsoid(p, {0, .97f, .01f}, {.155f * f, .115f, .115f * f}), sdCapsule(p, {0, 1.0f, 0}, {0, 1.13f, .005f}, .115f * f, .105f * f), .06f);
-    float rib = sdEllipsoid(p, {0, 1.30f, .015f}, {.175f * f, .19f, .118f * f}); rib = smin(rib, sdCapsule(m, {.03f, 1.43f, .02f}, {.185f * f, 1.425f, .01f}, .062f * f, .058f * l), .07f);
-    d[B_CHEST] = smin(rib, sdCapsule(p, {0, 1.42f, .02f}, {0, 1.55f, -.01f}, .062f * f, .052f * f), .05f);
-    if (b.kind == Kind::Howler) d[B_CHEST] = smin(d[B_CHEST], sdEllipsoid(p, {0, 1.47f, -.07f}, {.085f, .085f, .085f}), .04f); // Kehlsack
-    // Kopf: Schaedel, Kiefer, Nase, Augenhoehlen, offener Mund
-    float h = sdEllipsoid(p, {0, 1.675f, .005f}, {.077f, .100f, .096f}); h = smin(h, sdEllipsoid(p, {0, 1.60f, -.035f}, {.052f, .055f, .062f}), .04f); h = smin(h, sdEllipsoid(m, {.045f, 1.645f, -.060f}, {.022f, .018f, .022f}), .02f);
-    h = smin(h, sdCapsule(p, {0, 1.675f, -.092f}, {0, 1.643f, -.108f}, .009f, .014f), .015f); h = smin(h, sdCapsule(m, {.012f, 1.693f, -.088f}, {.05f, 1.69f, -.073f}, .011f, .010f), .012f); h = smin(h, sdEllipsoid(m, {.078f, 1.66f, .012f}, {.010f, .030f, .019f}), .01f);
-    h = -smin(-h, sdEllipsoid(m, {.031f, 1.671f, -.095f}, {.017f, .013f, .018f}), .012f); h = -smin(-h, sdEllipsoid(p, {0, 1.596f, -.098f}, {.026f, .021f, .035f}), .01f); d[B_HEAD] = h;
-    int ua = L ? B_LUARM : B_RUARM, fa = L ? B_LFARM : B_RFARM, th = L ? B_LTHIGH : B_RTHIGH, sh = L ? B_LSHIN : B_RSHIN, ft = L ? B_LFOOT : B_RFOOT;
-    d[ua] = smin(sdCapsule(m, {.19f * (.6f + .4f * f), 1.42f, 0}, {.33f, 1.17f, 0}, .056f * l, .040f * l), sdEllipsoid(m, {.245f, 1.32f, -.012f}, {.048f * l, .075f, .046f * l}), .03f);
-    vec3 el(.33f, 1.17f, 0), wr(.44f, .95f, -.03f); float a = smin(sdCapsule(m, el, wr, .041f * l, .025f * l), sdEllipsoid(m, mix(el, wr, .3f), {.043f * l, .07f, .041f * l}), .03f); a = smin(a, sdEllipsoid(m, {.462f, .90f, -.037f}, {.022f, .046f, .036f}), .02f);
-    for (int k = 0; k < 4; k++) { float z = -.066f + k * .020f, g = k == 0 || k == 3 ? .012f : 0; vec3 r(.476f, .862f, z), q(.492f, .822f + g, z - .006f), t(.482f, .785f + g, z - .014f); a = smin(a, std::min(sdCapsule(m, r, q, .0100f, .0088f), sdCapsule(m, q, t, .0086f, .0058f)), .008f); }
-    a = smin(a, sdCapsule(m, {.452f, .905f, -.066f}, {.452f, .862f, -.098f}, .011f, .008f), .01f); d[fa] = a;
-    d[th] = smin(sdCapsule(m, {.098f, .93f, 0}, {.115f, .50f, -.008f}, .086f * l, .054f * l), sdEllipsoid(m, {.105f, .76f, -.015f}, {.078f * l, .16f, .080f * l}), .04f);
-    d[sh] = smin(sdCapsule(m, {.115f, .50f, -.008f}, {.12f, .11f, .015f}, .052f * l, .036f * l), sdEllipsoid(m, {.118f, .37f, .024f}, {.045f * l, .105f, .050f * l}), .03f);
-    d[ft] = smin(sdCapsule(m, {.12f, .075f, .045f}, {.125f, .045f, -.13f}, .045f, .036f), sdCapsule(m, {.12f, .11f, .015f}, {.12f, .07f, .01f}, .042f, .046f), .03f);
-    float r = smin(d[0], d[1], .06f); r = smin(r, d[2], .035f); r = smin(r, d[ua], .045f); r = smin(r, d[fa], .02f); float leg = smin(smin(d[th], d[sh], .03f), d[ft], .02f); return smin(r, leg, .035f);
-}
-static MeshData<SkinVertex> makeBody(const Body& b, float cell) {
-    std::vector<vec3> P, N; MeshData<SkinVertex> m; float tmp[B_COUNT];
-    auto region = [&](vec3 p) { // 0 Haut, 1 Hemd, 2 Hose, 3 Schuhe
-        float n = sinf(p.x * 41 + p.y * 13) * sinf(p.z * 37 + p.x * 9) * .035f, ax = fabsf(p.x);
-        if (p.y < .115f + n * .3f) return 3; if (p.y < 1.0f + n * .2f && ax < .27f && !(p.y > .8f && ax > .235f)) return p.y > .22f + n * 2 ? 2 : 0; if (p.y < 1.49f && p.y > .9f && ax < .30f + n) return b.kind == Kind::Brute && ax > .21f ? 0 : 1; return 0; };
-    auto sdf = [&](vec3 p) { float d = sdBody(p, b, tmp); int r = region(p); if (r == 1) d -= .012f + .020f * smooth(1.25f, .98f, p.y); if (r == 1 || r == 2) d -= .010f + .005f * sinf(p.y * 46 + sinf(p.x * 21) * 2 + p.z * 13) * sinf(p.x * 27 + p.z * 31); if (r == 3) d -= .006f; return d; };
-    surfaceNets(sdf, {-.62f, -.03f, -.27f}, {.62f, 1.83f, .27f}, cell, P, N, m.i);
-    for (size_t i = 0; i < P.size(); i++) {
-        vec3 p = P[i]; sdBody(p, b, tmp); SkinVertex v{p, N[i], {(float)b.kind, 0, 0}, (float)M_SKIN, {}, {}}; // Farben vergibt der Shader
-
-        float w[B_COUNT], mn = 10; for (float d : tmp) mn = std::min(mn, d); for (int k = 0; k < B_COUNT; k++) w[k] = expf(-(tmp[k] - mn) * 55); float s = 0; int id[4]; float ww[4];
-        for (int k = 0; k < 4; k++) { int q = 0; for (int j = 1; j < B_COUNT; j++) if (w[j] > w[q]) q = j; id[k] = q; ww[k] = w[q]; s += w[q]; w[q] = -1; }
-        int rest = 255; for (int k = 3; k >= 0; k--) { v.bone[k] = (uint8_t)id[k]; int x = k ? (int)(ww[k] / s * 255) : rest; v.weight[k] = (uint8_t)x; rest -= x; }
-        m.v.push_back(v);
-    }
-    return m;
+static mat4 fromQuat(const float* q) { float x = q[0], y = q[1], z = q[2], w = q[3]; mat4 r; r.m[0] = 1 - 2 * (y * y + z * z); r.m[1] = 2 * (x * y + z * w); r.m[2] = 2 * (x * z - y * w); r.m[4] = 2 * (x * y - z * w); r.m[5] = 1 - 2 * (x * x + z * z); r.m[6] = 2 * (y * z + x * w); r.m[8] = 2 * (x * z + y * w); r.m[9] = 2 * (y * z - x * w); r.m[10] = 1 - 2 * (x * x + y * y); return r; }
+static mat4 blend(const mat4& a, const mat4& b, float t) { // Drehungen mischen und wieder rechtwinklig machen
+    if (t <= 0) return a; if (t >= 1) return b; vec3 X(mix(a.m[0], b.m[0], t), mix(a.m[1], b.m[1], t), mix(a.m[2], b.m[2], t)), Y(mix(a.m[4], b.m[4], t), mix(a.m[5], b.m[5], t), mix(a.m[6], b.m[6], t)); X = normalize(X); vec3 Z = normalize(cross(X, Y)); Y = cross(Z, X);
+    mat4 r; r.m[0] = X.x; r.m[1] = X.y; r.m[2] = X.z; r.m[4] = Y.x; r.m[5] = Y.y; r.m[6] = Y.z; r.m[8] = Z.x; r.m[9] = Z.y; r.m[10] = Z.z; return r;
 }
 void Zombies::init(Renderer& r) {
-    const Body b[3] = {{.93f, .90f, Kind::Runner}, {1.42f, 1.42f, Kind::Brute}, {.82f, .80f, Kind::Howler}}; const float c[3] = {.0115f, .021f, .042f};
-    for (int k = 0; k < 3; k++) for (int l = 0; l < 3; l++) mesh_[k][l] = r.upload(makeBody(b[k], c[l]));
+    const char* names[MODELS] = {"z0", "z1", "z2", "z3", "z4", "z5", "z6", "brute", "howler"};
+    for (int k = 0; k < MODELS; k++) {
+        Figure& f = fig_[k]; Reader rd(assetPath(std::string("chars\\") + names[k] + ".nfc")); if (rd.u32() != 0x3143464E || rd.u32() != B_COUNT) fatal("Unbekanntes Figurenformat");
+        for (int b = 0; b < B_COUNT; b++) { parent_[b] = (int)rd.u32(); f.joint[b].x = rd.f32(); f.joint[b].y = rd.f32(); f.joint[b].z = rd.f32(); for (int i = 0; i < 3; i++) for (int c = 0; c < 4; c++) f.rest[b].m[c * 4 + i] = rd.f32(); }
+        uint32_t L = rd.u32(); for (uint32_t l = 0; l < L; l++) for (uint32_t n = rd.u32(); n; n--) {
+            Part p; p.kind = (int)rd.u32(); std::string d = rd.str(), nn = rd.str(); p.diff = d.empty() ? 0 : loadTexture(assetPath("chars\\" + d), true); p.nor = nn.empty() ? 0 : loadTexture(assetPath("chars\\" + nn), false);
+            uint32_t nv = rd.u32(), ni = rd.u32(); auto v = rd.arr<CharVertex>(nv); auto i = rd.arr<uint32_t>(ni); p.mesh = uploadCharMesh(v, i);
+            if (l == 0 && (p.kind == CK_EYE || p.kind == CK_TEETH)) { vec3 s; float zm = 1e9f; for (auto& q : v) { s += vec3(fabsf(q.p.x), q.p.y, q.p.z); zm = std::min(zm, q.p.z); } s = s / (float)nv; if (p.kind == CK_EYE) f.eye = {s.x, s.y, zm}; else f.mouth = {0, s.y, zm - .008f}; }
+            f.lod[l].push_back(p);
+        }
+    }
+    Reader c(assetPath("chars\\walk.nfk")); c.u32(); frames_ = (int)c.u32(); c.f32(); if (c.u32() != B_COUNT) fatal("Unbekannte Animation"); auto q = c.arr<float>((size_t)frames_ * B_COUNT * 4); root_ = c.arr<vec3>(frames_); for (int i = 0; i < frames_ * B_COUNT; i++) clip_.push_back(fromQuat(&q[i * 4]));
+    MeshBuilder b; b.use(M_BLOOD, {.05f, .004f, .004f}); Rng g(4); vec3 pr; float r0 = g.range(.75f, 1.1f), rp = r0; for (int i = 1; i <= 28; i++) { float a0 = (i - 1) * 2 * PI / 28, a1 = i * 2 * PI / 28, rn = i == 28 ? r0 : clampf(rp + g.range(-.16f, .16f), .6f, 1.15f); b.quad({}, {sinf(a0) * rp, 0, cosf(a0) * rp}, {sinf(a1) * rn, 0, cosf(a1) * rn}, {}); rp = rn; } for (auto& v : b.d.v) v.n = {0, 1, 0}; pool_ = r.upload(b.d);
 }
-void Zombies::spawn(vec3 p, Kind k, int wave, Rng& r) {
-    Zombie z; z.kind = k; z.pos = p + vec3(r.range(-2, 2), 0, r.range(-1, 1)); z.seed = r.f(); z.phase = r.range(0, 6); z.growlIn = r.range(.5f, 5); z.skill = r.range(2.2f, 5.5f); z.strafe = r.range(-1, 1);
-    float w = (float)wave; z.scale = r.range(.94f, 1.07f); z.hp = 62 + w * 6; z.speed = r.range(3.3f, 4.7f) + std::min(w * .14f, 1.5f); if (r.f() < .14f) z.speed *= .55f;
-    if (k == Kind::Brute) { z.hp = 480 + w * 65; z.speed = 3.1f + w * .06f; z.scale = 1.34f; } if (k == Kind::Howler) { z.hp = 90 + w * 7; z.speed = 4.2f; z.scale = 1.09f; z.growlIn = r.range(3, 6); }
+void Zombies::spawn(vec3 p, Kind k, int wave, Rng& r, float runners) {
+    Zombie z; z.kind = k; z.pos = p + vec3(r.range(-2, 2), 0, r.range(-1, 1)); z.seed = r.f(); z.phase = r.range(0, 6); z.growlIn = r.range(.5f, 5); z.strafe = r.range(-1, 1); { const int pick[6] = {0, 1, 2, 3, 5, 6}; z.model = pick[r.next() % 6]; }
+    float w = (float)wave, u = r.f(); z.scale = r.range(.97f, 1.07f) * (z.model == 4 ? 1.13f : z.model == 1 ? 1.05f : 1.f); z.hp = 62 + w * 6; z.speed = u < runners ? r.range(4.0f, 5.4f) : u < runners + .35f ? r.range(2.0f, 3.0f) : r.range(1.0f, 1.6f);
+    if (k == Kind::Brute) { z.hp = 480 + w * 65; z.speed = 2.6f + w * .06f; z.scale = 1.30f; z.model = 7; } if (k == Kind::Howler) { z.hp = 90 + w * 7; z.speed = 3.6f; z.scale = 1.12f; z.growlIn = r.range(3, 6); z.model = 8; }
     z.maxHp = z.hp; if (p.y < -.5f) z.emerge = 1; z.fall = r.f() < .5f ? 1.f : -1.f; list.push_back(z);
 }
 void Zombies::pose(Zombie& z) const {
-    float ph = z.phase, sp = length(vec3(z.vel.x, 0, z.vel.z)), run = sat(sp / 4.2f), t = ph, s = sinf(ph), c = cosf(ph), sd = z.seed * 20; float q = .5f + .5f * run;
-    mat4 R[B_COUNT]; // Beugung um X: positiv kippt die Vorderseite (-Z) nach oben
-    float lean = -(.16f + .34f * run), tw = sinf(ph) * .20f * run, brute = z.kind == Kind::Brute ? 1.f : 0.f;
-    float bob = fabsf(c) * .05f * run - .05f * run, idle = sinf(t * .4f + sd);
-    R[B_PELVIS] = rotY(tw * .5f) * rotX(lean * .35f) * rotZ(s * .05f); R[B_CHEST] = rotY(-tw * 1.3f) * rotX(lean * .8f) * rotZ(.06f * sinf(sd) + .03f * idle); R[B_HEAD] = rotY(.28f * sinf(sd * 3 + ph * .5f)) * rotX(-lean * .85f + .12f * sinf(ph * .9f + sd)) * rotZ(.3f * sinf(sd * 5));
+    const Figure& f = fig_[z.model]; float ph = z.phase, sp = length(vec3(z.vel.x, 0, z.vel.z)), run = smooth(1.6f, 3.4f, sp), mv = sat(sp / .8f), s = sinf(ph), c = cosf(ph), sd = z.seed * 20, brute = z.kind == Kind::Brute ? 1.f : 0.f;
+    mat4 R[B_COUNT]; // Beugung um X: positiv hebt -Y nach vorn (-Z)
+    float lean = -(.10f + .32f * run), tw = s * .22f * run, idle = sinf(ph * .5f + sd);
+    R[B_PELVIS] = rotY(tw * .5f) * rotX(lean * .45f) * rotZ(s * .05f); R[B_SPINE] = rotX(lean * .4f) * rotY(-tw * .5f); R[B_CHEST] = rotY(-tw) * rotX(lean * .5f) * rotZ(.08f * sinf(sd) + .03f * idle); R[B_NECK] = rotX(-lean * .5f - .12f); R[B_HEAD] = rotY(.22f * sinf(sd * 3 + ph * .3f)) * rotX(-lean * .4f + .10f * sinf(ph * .7f + sd)) * rotZ(.28f * sinf(sd * 5));
+    float atk = 0; if (z.attack >= 0) { float u = z.attack; atk = u < .4f ? smooth(0, .4f, u) : 1 - smooth(.4f, 1, u); }
     for (int k = 0; k < 2; k++) {
-        float a = k ? s : -s, b = k ? c : -c, sg = k ? 1.f : -1.f; int th = k ? B_RTHIGH : B_LTHIGH, ua = k ? B_RUARM : B_LUARM;
-        R[th] = rotX(a * .95f * q + .20f * run); float knee = std::max(0.f, b) * 1.35f * q + .18f; R[th + 1] = rotX(-knee); R[k ? B_RFOOT : B_LFOOT] = rotX(knee * .35f - a * .25f);
-        float reach = .75f + .45f * sinf(sd * (2 + k) + ph * .35f), sw = -a * .7f * run; if (z.seed > .55f) reach *= .35f; if (brute > 0) reach *= .5f;
-        float atk = 0; if (z.attack >= 0) { float u = z.attack; atk = u < .4f ? smooth(0, .4f, u) : 1 - smooth(.4f, 1, u); }
-        R[ua] = rotX(reach + sw + atk * 1.5f) * rotZ(sg * (.18f + .15f * sinf(sd + k) - atk * .5f)) ; R[ua + 1] = rotX(.45f + .35f * sinf(ph * .8f + sd + k * 2) + .5f * run - atk * .5f);
+        float a = k ? s : -s, b = k ? c : -c; int th = k ? B_RTHIGH : B_LTHIGH; float q = .30f * mv + .70f * run;
+        R[th] = rotX(a * .95f * q + .24f * run); float knee = std::max(0.f, b) * 1.45f * q + .10f + .15f * run; R[th + 1] = rotX(-knee); R[th + 2] = rotX(knee * .35f - a * .25f * q);
     }
-    if (z.stagger > 0) { float g = z.stagger; R[B_CHEST] = R[B_CHEST] * rotX(g * 1.1f) * rotY(g * z.fall * .7f); R[B_HEAD] = R[B_HEAD] * rotX(g * .6f); }
-    float y = z.pos.y + bob; mat4 root = rotY(z.yaw);
-    if (z.climb > 0) { R[B_LUARM] = rotX(2.3f); R[B_RUARM] = rotX(1.7f + .5f * s); R[B_LTHIGH] = rotX(1.2f); }
-    if (z.dead) {
-        float d = z.dead_t, k = smooth(0, .75f, d), im = k * k * (1 + .10f * sinf(sat((d - .7f) * 3) * PI)); float g = z.fall;
-        for (int i : {B_LUARM, B_RUARM}) R[i] = rotX(mix(.6f, 1.7f * g, k)) * rotZ((i == B_LUARM ? -1.f : 1.f) * k * (1.0f + .5f * sinf(sd))); R[B_LTHIGH] = rotX(mix(.5f, .35f * sinf(sd * 2), k)); R[B_RTHIGH] = rotX(mix(-.1f, .4f * cosf(sd), k)); R[B_LSHIN] = rotX(-.9f * (1 - k) - .5f * k * z.seed); R[B_RSHIN] = rotX(-.6f * (1 - k) - .2f); R[B_CHEST] = rotX(-.1f * g) * rotZ(.25f * k * sinf(sd)); R[B_HEAD] = rotX(.3f * g * k) * rotY(k * .8f * sinf(sd * 3));
-        root = root * rotX(g * PI * .5f * std::min(im, 1.f)); y = z.pos.y + mix(0, .13f, k) - (.35f * k * (1 - k)); // Drehpunkt sind die Fuesse
+    // Langsame gehen mit dem aufgenommenen Wankgang, Laeufer prozedural
+    float walk = mv * (1 - run); if (walk > .01f && !z.dead) { float u = ph / (2 * PI); u = (u - floorf(u)) * (frames_ - 1); int a = (int)u; float t = u - a; for (int b = 0; b < B_COUNT; b++) { if (b == B_JAW) continue; R[b] = blend(R[b], blend(clip_[a * B_COUNT + b], clip_[(a + 1) * B_COUNT + b], t), walk); } R[B_HEAD] = R[B_HEAD] * rotZ(.25f * sinf(sd * 5)) * rotX(.06f * sinf(ph * .7f + sd)); }
+    for (int k = 0; k < 2; k++) { // Arme: vorgestreckt, wenn das Opfer nah ist
+        float a = k ? s : -s, sg = k ? 1.f : -1.f; int ua = k ? B_RUARM : B_LUARM, cl = ua - 1; bool lame = fmodf(z.seed * 7.3f, 1) < .3f && k == (z.seed > .5f);
+        float want = sat(z.aware) * (lame ? .25f : 1), reach = .95f + .30f * sinf(sd * (2 + k) + ph * .35f); if (brute > 0) reach *= .55f; float sw = -a * .75f * run;
+        mat4 up = rotX(reach + sw * .4f + atk * .75f) * rotZ(sg * (.10f + .12f * sinf(sd + k) - atk * .42f)), fo = rotX(.35f + .30f * sinf(ph * .6f + sd + k * 2) + .35f * run - atk * .35f), rs = rotX(.15f + sw + .25f * run) * rotZ(sg * .16f), rf = rotX(.3f + .75f * run + .15f * sinf(sd + k));
+        float free = std::max(run, 1 - mv), w = std::max(want, atk); mat4 bu = blend(R[ua], rs, free), bf = blend(R[ua + 1], rf, free); R[ua] = blend(bu, up, w); R[ua + 1] = blend(bf, fo, w); R[cl] = blend(R[cl], rotZ(sg * -.06f), w);
+        R[ua + 2] = rotX(.25f * w + .15f * sinf(sd + k)); float cu = .55f + .25f * sinf(sd * 3 + k) - .35f * atk; R[ua + 3] = rotZ(-sg * cu * .7f); R[ua + 4] = rotZ(-sg * cu); R[ua + 5] = rotZ(-sg * .15f); R[ua + 6] = rotZ(-sg * .3f);
     }
-    mat4 base = translate({z.pos.x, y, z.pos.z}) * root * scale(vec3(z.scale));
-    mat4 G[B_COUNT]; for (int i = 0; i < B_COUNT; i++) { mat4 l = translate(J[i]) * R[i] * translate(-J[i]); G[i] = PARENT[i] < 0 ? base * l : G[PARENT[i]] * l; z.bones[i] = G[i]; }
-    z.head = G[B_HEAD].point({0, 1.66f, -.01f}); z.chest = G[B_CHEST].point({0, 1.28f, 0});
+    R[B_JAW] = rotX(-(.10f + .10f * (.5f + .5f * sinf(ph * .9f + sd)) + .28f * atk + (z.kind == Kind::Howler && z.stagger > 0 ? .45f : 0)));
+    if (z.stagger > 0 && !z.dead) { float g = z.stagger; R[B_CHEST] = R[B_CHEST] * rotX(g * .8f) * rotY(g * z.fall * .7f); R[B_HEAD] = R[B_HEAD] * rotX(g * .5f); R[B_PELVIS] = R[B_PELVIS] * rotY(g * z.fall * .25f); }
+    float y = z.pos.y; mat4 root = rotY(z.yaw);
+    if (z.climb > 0 && !z.dead) { R[B_LUARM] = rotX(2.2f); R[B_RUARM] = rotX(1.6f + .5f * s); R[B_LTHIGH] = rotX(1.2f); R[B_LSHIN] = rotX(-1.3f); }
+    if (z.dead) { // Knie geben nach, dann kippt der Koerper
+        float d = z.dead_t, k = smooth(.05f, .85f, d), kn = smooth(0, .3f, d) * (1 - smooth(.4f, 1.f, d)), g = z.fall;
+        for (int q = 0; q < 2; q++) { int ua = q ? B_RUARM : B_LUARM, th = q ? B_RTHIGH : B_LTHIGH; float sg = q ? 1.f : -1.f, u = fmodf(z.seed * (13 + q * 7), 1); R[ua] = blend(R[ua], rotX(g > 0 ? -.05f : .12f) * rotZ(sg * (.25f + 1.5f * u)), k); R[ua + 1] = blend(R[ua + 1], rotX(g > 0 ? .10f : .04f) * rotZ(sg * (.9f * fmodf(u * 7.3f, 1) - .25f)), k); R[th] = blend(R[th], rotX(.9f * kn + .28f * (u - .3f)) * rotZ(sg * .16f), smooth(0, .3f, d)); R[th + 1] = blend(R[th + 1], rotX(-1.7f * kn - .55f * u * k), smooth(0, .3f, d)); R[th + 2] = rotX(-.5f * k); }
+        R[B_PELVIS] = blend(R[B_PELVIS], mat4(), k); R[B_SPINE] = blend(R[B_SPINE], rotZ(.12f * sinf(sd)), k); R[B_CHEST] = blend(R[B_CHEST], rotX(.06f * g) * rotZ(.12f * sinf(sd * 2)), k); R[B_HEAD] = blend(R[B_HEAD], rotY(1.0f * sinf(sd * 3)) * rotX(.12f), k);
+        root = root * rotX(g * PI * .5f * k * k * (1 + .06f * sinf(sat((d - .8f) * 3) * PI))); y += mix(0, .13f + .05f * brute, k) - .32f * kn;
+    }
+    mat4 G[B_COUNT], base = translate({z.pos.x, y, z.pos.z}) * root * scale(vec3(z.scale));
+    if (!z.dead) base = base * translate({0, -.028f * run + fabsf(c) * .05f * run - .035f * run, 0});
+    for (int i = 0; i < B_COUNT; i++) { mat4 l = translate(f.joint[i]) * R[i] * translate(-f.joint[i]); G[i] = parent_[i] < 0 ? base * l : G[parent_[i]] * l; }
+    if (!z.dead && z.emerge <= 0 && z.climb <= 0) { // tiefster Fuss auf den Boden
+        float lo = 1e9f; for (int b : {B_LTOE, B_RTOE, B_LFOOT, B_RFOOT}) lo = std::min(lo, G[b].point(f.joint[b]).y - (b == B_LTOE || b == B_RTOE ? .028f : .085f) * z.scale); float dy = (z.pos.y - lo) * (1 - run * .6f); dy = clampf(dy, -.35f, .35f); for (auto& g : G) g.m[13] += dy; }
+    z.head = G[B_HEAD].point({0, f.eye.y + .025f, f.eye.z + .085f}); z.chest = G[B_CHEST].point({0, f.joint[B_NECK].y - .16f, 0}); z.pelvis = G[B_PELVIS].point(f.joint[B_PELVIS]); z.knee[0] = G[B_LSHIN].point(f.joint[B_LSHIN]); z.knee[1] = G[B_RSHIN].point(f.joint[B_RSHIN]); z.foot[0] = G[B_LFOOT].point(f.joint[B_LFOOT]); z.foot[1] = G[B_RFOOT].point(f.joint[B_RFOOT]);
+    for (int i = 0; i < B_COUNT; i++) z.skin[i] = G[i] * f.rest[i];
 }
 void Zombies::update(float dt, const World& w, vec3 pl, float, bool alive, ZombieEvents& ev, Rng& rng) {
     static std::vector<int> cell[64 * 64]; static std::vector<int> used; for (int c : used) cell[c].clear(); used.clear();
     auto cid = [](vec3 p) { return (int)clampf((p.z + 64) / 2, 0, 63) * 64 + (int)clampf((p.x + 64) / 2, 0, 63); };
     for (int i = 0; i < (int)list.size(); i++) if (!list[i].dead) { int c = cid(list[i].pos); if (cell[c].empty()) used.push_back(c); cell[c].push_back(i); }
+    int corpses = 0;
     for (int i = 0; i < (int)list.size(); i++) {
         Zombie& z = list[i]; z.flash = std::max(0.f, z.flash - dt * 7); z.stagger = std::max(0.f, z.stagger - dt * 2.4f); z.boost = std::max(0.f, z.boost - dt);
-        float dist = length(z.pos - pl); z.lod = dist < 9 ? 0 : dist < 26 ? 1 : 2;
-        if (z.dead) { z.dead_t += dt; z.vel = z.vel * expf(-4 * dt); vec3 p = z.pos + z.vel * dt; p.y = z.pos.y; w.push(p, .3f, 1, .4f, false); z.pos = p; float g = w.ground(p.x, p.z, p.y, .3f); z.pos.y = std::max(g, p.y - 7 * dt); pose(z); continue; }
+        float dist = length(z.pos - pl); z.lod = dist < 9 ? 0 : dist < 24 ? 1 : 2;
+        if (z.dead) { corpses++; bool still = z.dead_t > 1.6f; z.dead_t += dt; if (still && z.pos.y - z.floorY < .02f) continue; z.vel = z.vel * expf(-4 * dt); vec3 p = z.pos + z.vel * dt; p.y = z.pos.y; w.push(p, .3f, 1, .4f, false); z.pos = p; float g = w.ground(p.x, p.z, p.y, .3f); z.floorY = g; z.pos.y = std::max(g, p.y - 7 * dt); pose(z); continue; }
         if (z.emerge > 0) { z.emerge -= dt * .75f; z.pos.y = mix(.16f, -2.3f, sat(z.emerge)); z.climb = 1; z.phase += dt * 6; z.vel = {}; z.pos.z = mix(World::QUAY - 1.6f, World::QUAY + .9f, sat(z.emerge * 1.6f)); z.yaw = 0; pose(z); if (z.emerge <= 0) z.climb = 0; continue; }
-        vec3 to = pl - z.pos; to.y = 0; float d2 = length(to); vec3 dir = d2 < 7 && w.sight(z.pos + vec3(0, 1.45f, 0), pl + vec3(0, 1.2f, 0)) ? normalize(to) : w.flow(z.pos); if (length(dir) < .01f) dir = normalize(to);
-        if (d2 > 6) dir = normalize(dir + vec3(-dir.z, 0, dir.x) * (.45f * z.strafe * sinf(z.phase * .13f + z.seed * 9)));
+        vec3 to = pl - z.pos; to.y = 0; float d2 = length(to); if (z.idle && alive && (d2 < 5 || (d2 < 16 && w.sight(z.pos + vec3(0, 1.5f, 0), pl + vec3(0, 1.4f, 0))))) { z.idle = false; ev.sounds.push_back({i, 1}); alert(z.pos, 7); }
+        vec3 dir = z.idle ? vec3(sinf(z.seed * 40 + floorf(z.phase * .08f) * 2.4f), 0, cosf(z.seed * 40 + floorf(z.phase * .08f) * 2.4f)) : d2 < 7 && w.sight(z.pos + vec3(0, 1.45f, 0), pl + vec3(0, 1.2f, 0)) && w.sight(z.pos + vec3(0, .5f, 0), pl + vec3(0, .5f, 0)) ? normalize(to) : w.flow(z.pos); if (length(dir) < .01f) dir = normalize(to); if (z.idle) d2 = 50;
+        z.aware = damp(z.aware, alive && d2 < 7 + z.seed * 5 ? 1.f : 0.f, 3, dt);
+        if (d2 > 6) dir = normalize(dir + vec3(-dir.z, 0, dir.x) * (.30f * z.strafe * sinf(z.phase * .13f + z.seed * 9)));
         vec3 sep; int c = cid(z.pos), cx = c % 64, cz = c / 64; float rad = .46f * z.scale;
         for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) { int x = cx + k, y = cz + j; if (x < 0 || y < 0 || x > 63 || y > 63) continue; for (int o : cell[y * 64 + x]) if (o != i) { vec3 e = z.pos - list[o].pos; e.y = 0; float l = length(e), m = rad + .44f * list[o].scale; if (l < m) sep += (l > .01f ? e / l : vec3(rng.range(-1, 1), 0, rng.range(-1, 1))) * (1 - l / m); } }
-        float reach = 1.25f * z.scale; float sp = z.speed * (z.boost > 0 ? 1.45f : 1) * (1 - .85f * z.stagger); if (z.attack >= 0) sp *= .35f; if (!alive) sp *= .3f; if (d2 < reach * .7f) sp = 0;
-        vec3 want = dir * sp + sep * 5.5f; z.vel.x = damp(z.vel.x, want.x, 7, dt); z.vel.z = damp(z.vel.z, want.z, 7, dt);
-        vec3 p = z.pos + vec3(z.vel.x, 0, z.vel.z) * dt; float top = w.push(p, .36f * z.scale, 1.7f * z.scale, .35f, false);
+        float reach = 1.25f * z.scale; float sp = z.speed * (z.boost > 0 ? 1.6f : 1) * (1 - .85f * z.stagger); if (z.idle) sp = sinf(z.phase * .05f + z.seed * 30) > 0 ? .7f : 0; if (d2 < 5 && sp < 2.2f && alive) sp = std::max(sp, 2.0f); if (z.attack >= 0) sp *= .35f; if (!alive) sp *= .3f; if (d2 < reach * .7f) sp = 0;
+        vec3 want = dir * sp + sep * 4.5f; z.vel.x = damp(z.vel.x, want.x, 7, dt); z.vel.z = damp(z.vel.z, want.z, 7, dt);
+        vec3 p = z.pos + vec3(z.vel.x, 0, z.vel.z) * dt; float top = w.push(p, .36f * z.scale, z.climb > 0 ? 1.1f : 1.6f, .35f, false);
         if (top > 0) { z.climb = .25f; z.pos.y += 2.6f * dt; p.y = z.pos.y; p += dir * (.5f * dt); } else z.climb = std::max(0.f, z.climb - dt);
         float g = w.ground(p.x, p.z, p.y, .4f); if (p.y > g) { if (top <= 0) { z.vel.y -= 18 * dt; p.y = std::max(g, p.y + z.vel.y * dt); } } else { p.y = damp(p.y, g, 18, dt); z.vel.y = 0; } if (p.z > World::QUAY - .5f) p.z = World::QUAY - .5f;
-        if (alive) { vec3 e = p - pl; e.y = 0; float l = length(e), m = .62f + .36f * z.scale; if (l < m && l > .01f && fabsf(p.y - pl.y) < 1.6f) { p += e / l * (m - l); w.push(p, .36f * z.scale, 1.7f * z.scale, .35f, false); } } // Abstand zur Kamera halten
-        z.pos = p;
-        float vl = length(vec3(z.vel.x, 0, z.vel.z)); vec3 face = d2 < 4 ? normalize(to) : vl > .4f ? vec3(z.vel.x, 0, z.vel.z) / vl : dir; float ty = atan2f(-face.x, -face.z), dy = remainderf(ty - z.yaw, 2 * PI); z.yaw += dy * (1 - expf(-9 * dt));
-        float old = z.phase; z.phase += dt * (1.8f + vl * 1.85f) / z.scale; if (int(old / PI) != int(z.phase / PI) && dist < 22 && vl > 1) ev.sounds.push_back({i, 3});
+        if (alive) { vec3 e = p - pl; e.y = 0; float l = length(e), m = .62f + .36f * z.scale; if (l < m && l > .01f && fabsf(p.y - pl.y) < 1.6f) { p += e / l * (m - l); w.push(p, .36f * z.scale, 1.6f, .35f, false); } } // Abstand zur Kamera halten
+        z.pos = p; z.floorY = g;
+        float vl = length(vec3(z.vel.x, 0, z.vel.z)); vec3 face = d2 < 4 ? normalize(to) : vl > .4f ? vec3(z.vel.x, 0, z.vel.z) / vl : dir; float ty = atan2f(-face.x, -face.z), dy = remainderf(ty - z.yaw, 2 * PI); z.yaw += dy * (1 - expf(-6 * dt));
+        float old = z.phase; z.phase += dt * (vl < 1.7f ? .7f + vl * 3.1f : 2.6f + vl * 1.95f) / z.scale; if (int(old / PI) != int(z.phase / PI) && dist < 22 && vl > .7f) ev.sounds.push_back({i, 3});
         if (z.attack >= 0) {
-            z.attack += dt * (z.kind == Kind::Brute ? 1.25f : 1.75f); if (!z.didHit && z.attack > .45f) { z.didHit = true; if (alive && d2 < reach * 1.25f && fabsf(pl.y - z.pos.y) < 1.7f) { ev.damage += z.kind == Kind::Brute ? 30.f : 9.f; ev.from = z.pos; } } if (z.attack >= 1) z.attack = -1;
+            z.attack += dt * (z.kind == Kind::Brute ? 1.15f : 1.5f); if (!z.didHit && z.attack > .42f) { z.didHit = true; if (alive && d2 < reach * 1.25f && fabsf(pl.y - z.pos.y) < 1.7f) { ev.damage += z.kind == Kind::Brute ? 30.f : 9.f; ev.from = z.pos; } } if (z.attack >= 1) z.attack = -1;
         } else if (alive && d2 < reach && fabsf(pl.y - z.pos.y) < 1.7f && z.stagger < .3f) { z.attack = 0; z.didHit = false; ev.sounds.push_back({i, 1}); }
         if ((z.growlIn -= dt) < 0) { if (z.kind == Kind::Howler && dist < 38) { z.growlIn = rng.range(8, 12); z.stagger = .6f; ev.sounds.push_back({i, 2}); for (auto& o : list) if (!o.dead && length(o.pos - z.pos) < 16) o.boost = 5; } else { z.growlIn = rng.range(2.5f, 8); ev.sounds.push_back({i, 0}); } }
         pose(z);
     }
-    for (size_t i = 0; i < list.size();) if (list[i].dead && list[i].dead_t > 11) { list[i] = list.back(); list.pop_back(); } else i++;
+    for (size_t i = 0; i < list.size();) if (list[i].dead && list[i].dead_t > (corpses > 45 ? 8.f : 26.f)) { list[i] = list.back(); list.pop_back(); } else i++;
 }
 int Zombies::raycast(vec3 o, vec3 d, float maxT, float& t, bool& head) const {
     int best = -1; t = maxT;
     auto sphere = [&](vec3 c, float r, float& h) { vec3 m = o - c; float b = dot(m, d), q = dot(m, m) - r * r, D = b * b - q; if (D < 0) return false; h = -b - sqrtf(D); return h > 0; };
     for (int i = 0; i < (int)list.size(); i++) { auto& z = list[i]; if (z.dead) continue; float h; if (!sphere(z.chest, 1.4f * z.scale, h) && length(z.chest - o) > 1.4f * z.scale) continue;
-        if (sphere(z.head, .135f * z.scale, h) && h < t) { t = h; best = i; head = true; }
-        vec3 pel = z.bones[B_PELVIS].point({0, .95f, 0}), k1 = z.bones[B_LSHIN].point({-.11f, .45f, 0}), k2 = z.bones[B_RSHIN].point({.11f, .45f, 0}), f1 = z.bones[B_LFOOT].point({-.12f, .1f, 0}), f2 = z.bones[B_RFOOT].point({.12f, .1f, 0}); float w = z.kind == Kind::Brute ? 1.35f : 1;
-        const struct { vec3 c; float r; } q[] = {{z.chest, .2f * w}, {(z.chest + pel) * .5f, .18f * w}, {pel, .18f * w}, {(pel + k1) * .5f, .12f * w}, {(pel + k2) * .5f, .12f * w}, {k1, .1f * w}, {k2, .1f * w}, {(k1 + f1) * .5f, .08f}, {(k2 + f2) * .5f, .08f}};
+        if (sphere(z.head, .125f * z.scale, h) && h < t) { t = h; best = i; head = true; }
+        float w = z.kind == Kind::Brute ? 1.35f : 1; const struct { vec3 c; float r; } q[] = {{z.chest, .19f * w}, {(z.chest + z.pelvis) * .5f, .17f * w}, {z.pelvis, .17f * w}, {(z.pelvis + z.knee[0]) * .5f, .12f * w}, {(z.pelvis + z.knee[1]) * .5f, .12f * w}, {z.knee[0], .1f * w}, {z.knee[1], .1f * w}, {(z.knee[0] + z.foot[0]) * .5f, .08f}, {(z.knee[1] + z.foot[1]) * .5f, .08f}};
         for (auto& s : q) if (sphere(s.c, s.r * z.scale, h) && h < t) { t = h; best = i; head = false; } }
     return best;
 }
 void Zombies::draw(Scene& s) const {
-    s.skins.clear(); s.batches.clear();
-    for (int k = 0; k < 3; k++) for (int l = 0; l < 3; l++) { int first = (int)s.skins.size();
-        for (auto& z : list) { if ((int)z.kind != k || z.lod != l) continue; SkinInstance in; for (int b = 0; b < B_COUNT; b++) for (int r = 0; r < 3; r++) in.rows[b * 3 + r] = {z.bones[b].m[r], z.bones[b].m[4 + r], z.bones[b].m[8 + r], z.bones[b].m[12 + r]};
-            float gl = z.dead ? std::max(0.f, 1 - z.dead_t * 1.2f) : 1 + (z.boost > 0 ? 1.4f : 0) + (z.kind == Kind::Howler ? .8f : 0); in.info = {.001f + z.seed * .998f, gl, z.flash, z.dead ? smooth(8.5f, 11, z.dead_t) : 0}; s.skins.push_back(in); }
-        int n = (int)s.skins.size() - first; if (n) s.batches.push_back({&mesh_[k][l], &mesh_[k][std::max(l, 1)], first, n}); }
+    for (int k = 0; k < MODELS; k++) for (int l = 0; l < 3; l++) { int first = (int)s.skins.size() / SKIN_STRIDE, n = 0;
+        for (auto& z : list) { if (z.model != k || z.lod != l) continue; vec3 v = z.pos + vec3(0, 1, 0) - s.camPos; if (dot(v, s.camFwd) < -6) continue; size_t o = s.skins.size(); s.skins.resize(o + SKIN_STRIDE); vec4* q = &s.skins[o]; for (int b = 0; b < B_COUNT; b++) for (int r = 0; r < 3; r++) q[b * 3 + r] = {z.skin[b].m[r], z.skin[b].m[4 + r], z.skin[b].m[8 + r], z.skin[b].m[12 + r]};
+            static const vec3 TONE[6] = {{1, .97f, .92f}, {.82f, .80f, .76f}, {.70f, .74f, .80f}, {.95f, .84f, .70f}, {.62f, .60f, .56f}, {.80f, .86f, .78f}}; vec3 tn = TONE[(int)(z.seed * 97) % 6];
+            q[120] = {.001f + z.seed * .998f, z.flash, z.dead ? smooth(23.5f, 26, z.dead_t) : 0, .35f + .65f * fmodf(z.seed * 5.7f, 1)}; q[121] = {tn, z.dead ? 0.f : 1.f}; n++; }
+        if (n) for (auto& p : fig_[k].lod[l]) s.batches.push_back({&p.mesh, p.diff, p.nor, p.kind, first, n, fig_[k].mouth, fig_[k].eye, p.kind < 2, true}); }
+    for (auto& z : list) if (z.dead && z.dead_t > .7f && z.dead_t < 26) { float g = smooth(.7f, 5, z.dead_t) * .62f * z.scale; vec3 c = z.chest; s.items.push_back({&pool_, translate({c.x, z.floorY + .012f + z.seed * .006f, c.z}) * rotY(z.seed * 6) * scale({g, 1, g * .8f}), 0, false}); }
 }

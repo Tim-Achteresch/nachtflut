@@ -2,3 +2,5 @@
 /dist/
 *.obj
 *.pdb
+/assets/**/*.gltf
+/assets/**/*.bin

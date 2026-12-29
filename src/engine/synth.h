@@ -17,6 +17,8 @@ Buf reload();
 Buf fleshHit(int seed);
 Buf hurt();
 Buf pickup();
+Buf swish();
+Buf radioBurst();
 Buf foghorn();
 Buf thunder(int seed);
 Buf heartbeat();

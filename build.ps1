@@ -6,18 +6,32 @@ $vsw = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $vsw)) { throw 'Visual Studio Build Tools 2022 mit C++ werden benoetigt.' }
 $vs = & $vsw -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 New-Item -ItemType Directory -Force build, dist | Out-Null
-$opt = if ($Debug) { '/Od /Zi /MTd' } else { '/O2 /GL /MT /DNDEBUG' }
+$opt = if ($Debug) { '/Od /Zi /MTd' } else { '/O2 /MT /DNDEBUG' }
 # Programmsymbol einbinden
 Set-Content build\app.rc "1 ICON `"assets/nachtflut.ico`"" -Encoding ascii
-$src = (Get-ChildItem src -Recurse -Filter *.cpp | ForEach-Object { '"' + $_.FullName + '"' }) -join ' '
+# Nur geaenderte Dateien uebersetzen: juengstes Datum der Quelle samt eingebundener Header gegen die Objektdatei
+$stamp = @{}
+function Get-SourceStamp($file) {
+    if ($stamp.ContainsKey($file)) { return $stamp[$file] }
+    $t = (Get-Item $file).LastWriteTimeUtc; $stamp[$file] = $t; $dir = Split-Path $file
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($file), '#include "([^"]+)"')) { $h = [IO.Path]::GetFullPath((Join-Path $dir $m.Groups[1].Value)); if (Test-Path $h) { $u = Get-SourceStamp $h; if ($u -gt $t) { $t = $u } } }
+    $stamp[$file] = $t; return $t
+}
+$cpp = Get-ChildItem src -Recurse -Filter *.cpp
+$todo = $cpp | Where-Object { $o = "build\$($_.BaseName).obj"; -not (Test-Path $o) -or (Get-SourceStamp $_.FullName) -gt (Get-Item $o).LastWriteTimeUtc }
+$src = ($todo | ForEach-Object { '"' + $_.FullName + '"' }) -join ' '
+$obj = ($cpp | ForEach-Object { "build\$($_.BaseName).obj" }) -join ' '
+$compile = if ($src) { "cl /c /nologo /std:c++20 /utf-8 /EHsc /W3 /MP /fp:fast /D_CRT_SECURE_NO_WARNINGS /DUNICODE $opt /Ithird_party\gl /Ithird_party\openal /Fobuild\ /Fdbuild\ $src || exit /b 1" } else { '' }
 @"
 @echo off
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 rc /nologo /fo build\app.res build\app.rc || exit /b 1
-cl /nologo /std:c++20 /utf-8 /EHsc /W3 /MP /fp:fast /D_CRT_SECURE_NO_WARNINGS /DUNICODE $opt /Ithird_party\gl /Ithird_party\openal /Fobuild\ /Fdbuild\ $src /Fe:dist\Nachtflut.exe build\app.res /link /SUBSYSTEM:WINDOWS /LTCG third_party\openal\lib\OpenAL32.lib opengl32.lib user32.lib gdi32.lib shell32.lib ole32.lib
+$compile
+link /nologo /SUBSYSTEM:WINDOWS /OUT:dist\Nachtflut.exe $obj build\app.res third_party\openal\lib\OpenAL32.lib opengl32.lib user32.lib gdi32.lib shell32.lib ole32.lib windowscodecs.lib
 "@ | Set-Content build\build.cmd -Encoding ascii
 cmd /c build\build.cmd
 if ($LASTEXITCODE) { throw "Kompilieren fehlgeschlagen ($LASTEXITCODE)" }
 Copy-Item third_party\openal\bin\OpenAL32.dll dist -Force
 Copy-Item third_party\openal\COPYING dist\OpenAL-Soft-LGPL.txt -Force
+robocopy assets dist\assets /MIR /XF *.gltf *.bin /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw 'Kopieren der Assets fehlgeschlagen' }; $global:LASTEXITCODE = 0
 Write-Host 'Fertig: dist\Nachtflut.exe'

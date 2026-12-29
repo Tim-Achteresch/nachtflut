@@ -109,6 +109,12 @@ Buf fleshHit(int seed) {
     normalizeTo(b, .75f); fadeEnds(b); return b;
 }
 Buf hurt() { const float fm[3] = {560, 1150, 2500}; return voice(888, .32f, 165, 115, .12f, fm, -.2f, .25f); }
+Buf swish() { // Luftzug: Machete, Wurf
+    Rng r(61); Buf b = make(.32f); Svf f; for (size_t i = 0; i < b.size(); i++) { float t = i / (float)b.size(), e = sinf(PI * powf(t, .6f)); f.run(nz(r), 500 + 2600 * e, .9f); b[i] = f.bp * e * e * .8f; } return b;
+}
+Buf radioBurst() { // Rauschen und Quittungston des Funkgeraets
+    Rng r(62); Buf b = make(.7f); Svf f; float p = 0; for (size_t i = 0; i < b.size(); i++) { float t = i / 44100.f; f.run(nz(r), 1900, .8f); p += 2 * PI * 1180 / 44100; float n = t < .5f ? .35f * (.6f + .4f * sinf(t * 90)) : 0, q = t > .5f && t < .64f ? .22f * sinf(p) : 0; b[i] = f.bp * n * std::min(1.f, t * 60) + q; } return b;
+}
 Buf pickup() {
     Buf b = make(.5f); const float n[3] = {440, 554.4f, 659.3f};
     for (size_t i = 0; i < b.size(); i++) for (int k = 0; k < 3; k++) { float s = float(i) / RATE - k * .07f; if (s > 0) b[i] += (sinf(s * 2 * PI * n[k]) + .3f * sinf(s * 4 * PI * n[k])) * expf(-s * 9); }

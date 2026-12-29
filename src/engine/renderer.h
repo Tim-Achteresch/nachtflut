@@ -2,22 +2,23 @@
 #pragma once
 #include "gl.h"
 #include "mesh.h"
+#include "assets.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-struct GpuMesh { GLuint vao = 0; GLsizei count = 0; };
 struct PointLight { vec3 pos; float radius; vec3 color; };
 struct DrawItem { const GpuMesh* mesh; mat4 model; float glow = 0; bool shadow = true; };
-struct SkinInstance { // muss zu SKIN_VS passen: 13 Knochen a 3 Zeilen + Zusatzdaten
-    vec4 rows[39]; vec4 info;
-};
-struct SkinBatch { const GpuMesh* mesh; const GpuMesh* shadowMesh; int first, count; };
+constexpr int SKIN_BONES = 40, SKIN_STRIDE = SKIN_BONES * 3 + 2; // vec4 je Figur, muss zu CHAR_VS passen
+enum CharKind { CK_SKIN, CK_CLOTH, CK_HAIR, CK_EYE, CK_TEETH, CK_ARM };
+struct SkinBatch { const GpuMesh* mesh; GLuint diff, nor; int kind, first, count; vec3 mouth, eye; bool shadow = true, view = true; };
+struct PropDraw { const Model* model; mat4 m; vec3 tint{1, 1, 1}; bool shadow = true; float scale = 1; };
 struct Particle { vec3 pos, vel, color; float alpha, size, life, maxLife, gravity, grow; int kind; bool additive; }; // kind 0 weich, 1 Rauch, 2 Streifen
 
 struct Scene {
     vec3 camPos, camFwd{0, 0, -1}, camUp{0, 1, 0};
     float fov = 75, time = 0;
+    float day = 0; vec3 sunDir{-.42f, .62f, .55f}; // 0 Nacht, 1 bedeckter Tag
     float dawn = 0, lightning = 0, fog = .03f, exposure = 1;
     vec3 flashPos, flashDir{0, 0, -1}; float flash = 0;
     vec3 beamPos; float beamAngle = 0, beam = 0;
@@ -25,7 +26,10 @@ struct Scene {
     bool rain = true;
     std::vector<PointLight> lights;
     std::vector<DrawItem> items;
-    std::vector<SkinInstance> skins;
+    std::vector<PropDraw> props;
+    const std::vector<PropDraw>* staticProps = nullptr;
+    std::vector<vec4> skins; // SKIN_STRIDE je Figur
+    std::vector<std::pair<vec3, vec3>> rooms; // Innenraeume: kein Himmelslicht, kein Regen
     std::vector<SkinBatch> batches;
     const std::vector<Particle>* particles = nullptr;
 };
@@ -36,15 +40,15 @@ public:
     void init();
     void resize(int w, int h, float scale);
     GpuMesh upload(const MeshData<Vertex>& m);
-    GpuMesh upload(const MeshData<SkinVertex>& m);
     void setWorld(const MeshData<Vertex>& m) { world_ = upload(m); }
     void render(const Scene& s);
     void present(Ui& ui, bool toScreen);
     void readPixels(std::vector<unsigned char>& rgb);
     int width() const { return outW_; }
     int height() const { return outH_; }
-    std::string gpu;
+    bool profile = false; std::string gpu; std::string timings(); // Millisekunden je Abschnitt des letzten Bildes
 private:
+    void mark(const char* n); std::vector<std::pair<std::string, GLuint>> marks_; std::vector<GLuint> pool_; size_t used_ = 0;
     GLuint program(const char* name, const char* vs, const char* fs);
     GLint loc(GLuint p, const char* n);
     void use(GLuint p);
@@ -53,14 +57,15 @@ private:
     GLuint target(GLenum fmt, int w, int h, bool linear = true);
     GLuint framebuffer(std::initializer_list<GLuint> col, GLuint depth);
     std::unordered_map<uint64_t, GLint> locs_;
-    GLuint pStatic_, pSkin_, pStaticD_, pSkinD_, pSsao_, pBlur_, pLight_, pFog_, pComp_, pRain_, pPart_, pDown_, pUp_, pTone_, pFxaa_;
+    GLuint pStatic_, pSkin_, pProp_, pPropD_, pStaticD_, pSkinD_, pSsao_, pBlur_, pLight_, pFog_, pComp_, pRain_, pPart_, pDown_, pUp_, pTone_, pFxaa_;
+    GLuint arrD_ = 0, arrN_ = 0, arrM_ = 0, flat_ = 0, white_ = 0;
     GLuint ubo_ = 0, ssbo_ = 0, emptyVao_ = 0, partVao_ = 0, partVbo_ = 0;
     GLuint moonTex_ = 0, moonFbo_ = 0, flashTex_ = 0, flashFbo_ = 0;
     std::vector<GLuint> tex_, fbo_;
     GLuint tA_, tN_, tE_, tD_, fG_, tAO_, fAO_, tAO2_, fAO2_, tHdr_, fHdr_, tFog_, fFog_, tFog2_, fFog2_, tComp_, fComp_, tLdr_, fLdr_, tOut_, fOut_;
     static constexpr int BLOOM = 6;
     GLuint tB_[BLOOM], fB_[BLOOM]; int bw_[BLOOM], bh_[BLOOM];
-    int w_ = 0, h_ = 0, outW_ = 0, outH_ = 0; unsigned frame_ = 0;
+    int w_ = 0, h_ = 0, outW_ = 0, outH_ = 0; unsigned frame_ = 0; float coneTan_ = 1, coneK_ = 1.4f;
     GpuMesh world_;
 };
 
@@ -71,6 +76,7 @@ public:
     void begin(int w, int h) { v_.clear(); w_ = w; h_ = h; }
     void rect(float x, float y, float w, float h, vec4 c) { quad(x, y, w, h, c, c); }
     void quad(float x, float y, float w, float h, vec4 top, vec4 bottom);
+    void grad(float x, float y, float w, float h, vec4 l, vec4 r); // Verlauf von links nach rechts
     void line(vec2 a, vec2 b, float width, vec4 c);
     // align: 0 links, .5 mittig, 1 rechts. y = Oberkante
     void text(float x, float y, float size, const std::wstring& s, vec4 c, float align = 0, bool bold = false, float spacing = 0);
