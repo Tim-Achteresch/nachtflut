@@ -180,10 +180,10 @@ void main(){
  }else if(m==3||m==4){c*=.7+.5*mid;
  }else if(m==5){metal=.35;c*=.8+.4*mid;
  }else if(m>=15&&m<=25){if(m==18||m==15||m==22||m==25)c*=(.62+.6*mid)*(1.-.4*smoothstep(.5,.9,vn2(vec2(q.x*2.1,q.y*.25))));else c*=.75+.45*mid;if(m==20)metal=.3;
- }else if(m>=32&&m<=45){c*=.72+.5*mid;if(m>=34&&m<=36||m==40||m==44||m==45)c*=1.-.35*smoothstep(.5,.9,vn2(vec2(q.x*2.1,q.y*.22)));if(m==41)metal=.45;
- }else if(m==46){float d=smoothstep(.45,.75,fbm3(lp*vec3(3.,5.,3.))+.35*smoothstep(.9,.1,lp.y));c=mix(c*(.85+.2*mid),vec3(.10,.085,.065),d*.55);float ru=smoothstep(.70,.76,fbm3(lp*4.3+9.));c=mix(c,vec3(.10,.035,.012),ru);rough=mix(mix(.22,.62,d),.9,ru);metal=.25*(1.-ru)*(1.-d);
+ }else if(m>=32&&m<=45){c*=.72+.5*mid;if(m>=34&&m<=36||m==40||m==44||m==45)c*=1.-.35*smoothstep(.5,.9,vn2(vec2(q.x*2.1,q.y*.22)));if(m==41)metal=.45;if(m==40)c*=1.35;
+ }else if(m==46){float d=.8*smoothstep(.40,1.05,fbm3(lp*vec3(3.,5.,3.))+.45*smoothstep(.9,.1,lp.y));if(c.b<.045&&c.g>.05){float k=fbm3(lp*1.5+2.),k2=fbm3(lp*1.9+17.);c=mix(c,vec3(.075,.050,.026),smoothstep(.50,.53,k));c=mix(c,vec3(.018,.022,.014),smoothstep(.56,.58,k2));}c=mix(c*(.85+.2*mid),vec3(.10,.085,.065),d*.55);float ru=smoothstep(.70,.76,fbm3(lp*4.3+9.));c=mix(c,vec3(.10,.035,.012),ru);rough=mix(mix(.22,.62,d),.9,ru);metal=.25*(1.-ru)*(1.-d);
  }else if(m==47){vec2 g=vec2(2.6,3.2),id=floor(q/g),f=fract(q/g);float w=step(.14,f.x)*step(f.x,.86)*step(.22,f.y)*step(f.y,.84)*step(abs(ln.y),.5);float h=h21(id+floor(c.xy*90.));float br=step(.80,h),mu=step(abs(f.x-.5),.02);vec3 wc=mix(vec3(.018,.024,.030),vec3(.004),br);c=mix(c*(.7+.5*mid)*(1.-.3*smoothstep(.4,.9,vn2(vec2(q.x*1.7,q.y*.15)))),wc,w*(1.-mu));rough=mix(.85,mix(.10,.8,br),w);float lit=step(.965,h21(id*1.7+floor(c.zx*70.)))*w*(1.-post.w);e=lit*vec3(.9,.55,.24)*.5;
- }else if(m==48){c*=.7+.6*vn3(lp*60.);rough=.8;
+ }else if(m==48){c*=(.86+.18*vn3(lp*vec3(90.,140.,90.)))*(.78+.4*fbm3(lp*1.3));rough=.8;
  }else if(m==26){c=vec3(.105,.130,.128);rough=.07+.35*smoothstep(.45,.7,mid);c+=vec3(.05,.045,.035)*smoothstep(.45,.7,mid);
  }else if(m==27){c*=.85+.3*vn3(lp*40.);rough=.52+.12*vn3(lp*900.);float ed=step(.1,vI.w);c=mix(c,c*1.7+.008,ed*.5);
  }else if(m==6){e=c*(1.+vI.y);c=vec3(0);rough=.4;

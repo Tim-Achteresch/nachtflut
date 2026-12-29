@@ -6,7 +6,7 @@ const std::vector<uint32_t>& World::near_(float x, float z) const {
     int i = (int)clampf((x - X0) / 4, 0, TX - 1), j = (int)clampf((z - Z0) / 4, 0, TZ - 1); return grid_[j * TX + i];
 }
 float World::base(float x, float z) const { // Hafenbecken, Schiffsdeck, Insel, Terrassen
-    if (map) { float b = z > waterZ_ ? -2.2f : 0; for (auto& p : plat_) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) b = std::max(b, p.axis == 0 ? p.y1 : mix(p.y0, p.y1, p.axis == 1 ? (x - p.x0) / (p.x1 - p.x0) : (z - p.z0) / (p.z1 - p.z0))); return b; }
+    if (map) { auto h = [&](const Plat& p) { return p.axis == 0 ? p.y1 : mix(p.y0, p.y1, p.axis == 1 ? (x - p.x0) / (p.x1 - p.x0) : (z - p.z0) / (p.z1 - p.z0)); }; float b = z > waterZ_ ? -2.2f : 0; for (auto& p : plat_) if (p.cut && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return h(p); for (auto& p : plat_) if (!p.cut && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) b = std::max(b, p.axis == 0 ? p.y1 : mix(p.y0, p.y1, p.axis == 1 ? (x - p.x0) / (p.x1 - p.x0) : (z - p.z0) / (p.z1 - p.z0))); return b; }
     if (z <= QUAY + .4f) return z > QUAY - .7f && fabsf(x) < 60 ? .16f : 0;
     float dz = fabsf(z - SHIPZ); if (dz < 8 && x > -62 && x < 62) { float h = x < 26 ? 8.f : 8.f * sqrtf(std::max(0.f, 1 - (x - 26) * (x - 26) / (36.f * 36.f))); if (dz < h) return DECK; }
     float ex = x / 92, ez = (z - ISLZ) / 66; if (ex * ex + ez * ez < 1) return 0;
@@ -72,7 +72,7 @@ void World::building(float x0, float z0, float x1, float z1, float h, vec3 c) {
 }
 const Model* World::model(const std::string& n) { auto it = models_.find(n); if (it == models_.end()) it = models_.emplace(n, loadModel(n)).first; return &it->second; }
 void World::prop(const char* n, float x, float y, float z, float yaw, float sc, bool col, vec3 tint) {
-    const Model* m = model(n); vec3 mid = (m->lo + m->hi) * (.5f * sc); mid.y = 0; mat4 M = translate({x, y - m->lo.y * sc, z}) * rotY(yaw) * translate(-mid) * scale(vec3(sc)); props.push_back({m, M, tint, strncmp(n, "grass", 5) != 0, sc}); if (!col) return;
+    const Model* m = model(n); vec3 mid = (m->lo + m->hi) * (.5f * sc); mid.y = 0; mat4 M = translate({x, y - m->lo.y * sc, z}) * rotY(yaw) * translate(-mid) * scale(vec3(sc)); props.push_back({m, M, tint, strncmp(n, "grass", 5) != 0, sc}); propSolid_.push_back(~0u); if (!col) return; propSolid_.back() = (uint32_t)s_.size();
     vec3 e = (m->hi - m->lo) * (.5f * sc); float c = fabsf(cosf(yaw)), s = fabsf(sinf(yaw)); vec3 h(e.x * c + e.z * s, 0, e.x * s + e.z * c); if (c > .1f && s > .1f) h *= .85f; solid({x - h.x, y, z - h.z}, {x + h.x, y + e.y * 2, z + h.z}, M_WOOD, {}, 5, 0, false);
 }
 // Wand mit Oeffnungen: aussen und innen eigene Oberflaeche, ein gemeinsamer Kollisionskoerper
@@ -81,7 +81,7 @@ void World::wall(bool ax, float c, float a0, float a1, float y0, float y1, std::
     auto P = [&](float a, float y, float t) { return ax ? vec3(a, y, c + t * out) : vec3(c + t * out, y, a); };
     auto bx = [&](float p, float q, float y, float Y, float t0, float t1, int m, vec3 col, float ch = 0) { vec3 u = P(p, y, t0), v = P(q, Y, t1); b_.use(m, col).box(vmin(u, v), vmax(u, v), ch); };
     auto piece = [&](float p, float q, float y, float Y, bool walk) { if (q - p < .01f || Y - y < .01f) return; bx(p, q, y, Y, -.005f, T, em, ec); bx(p, q, y, Y, -T, -.005f, im, ic); vec3 u = P(p, y, -T), v = P(q, Y, T); s_.push_back({vmin(u, v), vmax(u, v), em == M_SIDING ? M_WOOD : M_BRICK, em == M_WALLPAPER || em == M_PLASTER2 ? 14.f : 24.f, walk}); };
-    for (auto& o : op) if (o.kind == 0 || o.kind == 3) doors_.push_back(P(o.at, y0, 0)); float p = a0; Rng r((uint32_t)(c * 91 + a0 * 7 + 1000)); const vec3 fr{.72f, .70f, .64f};
+    for (auto& o : op) if (o.kind == 0 || o.kind == 3) { doors_.push_back(P(o.at, y0, 0)); allDoors_.push_back(doors_.back()); } float p = a0; Rng r((uint32_t)(c * 91 + a0 * 7 + 1000)); const vec3 fr{.72f, .70f, .64f};
     for (auto& o : op) { float l = o.at - o.half, h = o.at + o.half; piece(p, l, y0, y1, false); piece(l, h, y0, o.lo, true); piece(l, h, o.hi, y1, false); p = h; float f = .07f;
         bx(l, l + f, o.lo, o.hi, -T - .03f, T + .03f, M_PAINTWOOD, fr, .008f); bx(h - f, h, o.lo, o.hi, -T - .03f, T + .03f, M_PAINTWOOD, fr, .008f); bx(l - .03f, h + .03f, o.hi - f, o.hi + .02f, -T - .035f, T + .035f, M_PAINTWOOD, fr, .008f);
         if (o.kind == 3) continue;
@@ -153,10 +153,13 @@ void World::street() {
     ammo = {{{-13.2f, .16f, -15.6f}, 0}, {{12, .16f, -11}, 1}, {{-24.6f, .16f, -31.4f}, 1}, {{25.8f, .16f, -15.4f}, 0}, {{-19, 0, 1.6f}, 0}, {{24, 0, 18.5f}, 1}, {{4, 0, 33}, 0}};
 }
 void World::build(int m) {
-    map = m; b_.d = {}; b_.xf = mat4(); s_.clear(); spawns.clear(); lamps.clear(); props.clear(); rooms.clear(); spots.clear(); cars.clear(); zones.clear(); foots.clear(); plat_.clear(); grid_.clear(); radioParts.clear(); meds.clear(); cans.clear(); barricades.clear(); ammo.clear(); waterZ_ = 1e9f; for (int& k : barrSolid_) k = -1;
-    if (m == 1) temple(); else if (m == 2) fortress(); else if (m == 3) winter(); else { mapName = L"Brackhaven"; atmo = {}; sun = normalize(vec3(-.42f, .62f, .55f)); sunCol = {1.55f, 1.46f, 1.30f}; skyAmb = {.52f, .56f, .60f}; fogDay = .0115f; bounds = {-242, -446, 242, 480}; pier(); }
+    map = m; b_.d = {}; b_.xf = mat4(); s_.clear(); spawns.clear(); lamps.clear(); props.clear(); rooms.clear(); spots.clear(); cars.clear(); zones.clear(); foots.clear(); plat_.clear(); grid_.clear(); radioParts.clear(); meds.clear(); cans.clear(); barricades.clear(); ammo.clear(); waterZ_ = 1e9f; for (int& k : barrSolid_) k = -1; propSolid_.clear(); allDoors_.clear(); smokes.clear();
+    if (m == 1) temple(); else if (m == 2) fortress(); else if (m == 3) winter(); else if (m == 4) bastion(); else { mapName = L"Brackhaven"; atmo = {}; sun = normalize(vec3(-.42f, .62f, .55f)); sunCol = {1.55f, 1.46f, 1.30f}; skyAmb = {.52f, .56f, .60f}; fogDay = .0115f; bounds = {-242, -446, 242, 480}; pier(); }
     finishGrid();
-    for (auto& [n, v] : spots) for (auto& q : v) { vec3 b = q.pos; float bd = 1e9f; for (int j = -5; j <= 5; j++) for (int i = -5; i <= 5; i++) { vec3 c(floorf(q.pos.x) + i + .5f, 0, floorf(q.pos.z) + j + .5f); int gi = (int)c.x - X0 - (c.x < 0), gj = (int)c.z - Z0 - (c.z < 0); if (gi < 0 || gj < 0 || gi >= GX || gj >= GZ || cost_[gj * GX + gi] != 1) continue; float g = ground(c.x, c.z, q.pos.y + .3f, .3f), d = length(vec3(c.x - q.pos.x, (g - q.pos.y) * 4, c.z - q.pos.z)); if (d < bd) { bd = d; b = {c.x, g, c.z}; } } q.pos = b; } // Orte auf freien Boden ruecken
+    for (int it = 0; it < 4; it++) { // Moebel vor Tueren entfernen, bis jeder Raum erreichbar ist
+        flowTo(map ? start.pos : vec3(0, 0, 5.5f), GOAL); int gone = 0; for (auto& [n, v] : spots) for (auto& q : v) { vec3 p = q.pos; bool ok = false; for (int j = -2; j <= 2 && !ok; j++) for (int i = -2; i <= 2; i++) if (flowDist({p.x + i, p.y, p.z + j}, GOAL) < 5e4f) ok = true; if (ok) continue; for (auto& d : allDoors_) if (fabsf(d.y - p.y) < 2.5f && fabsf(d.x - p.x) + fabsf(d.z - p.z) < 14) for (size_t k = 0; k < props.size(); k++) { uint32_t si = k < propSolid_.size() ? propSolid_[k] : ~0u; if (si == ~0u) continue; auto& s = s_[si]; float R = 1.0f + it * .45f; if (s.lo.y > d.y + 2 || s.hi.y < d.y || s.lo.x > d.x + R || s.hi.x < d.x - R || s.lo.z > d.z + R || s.hi.z < d.z - R) continue; props[k].model = nullptr; propSolid_[k] = ~0u; s.lo.y = -91; s.hi.y = -90; gone++; } }
+        if (gone) printf("Tueren frei: %d Teile\n", gone); if (!gone) break; size_t w = 0; for (size_t k = 0; k < props.size(); k++) if (props[k].model) { props[w] = props[k]; propSolid_[w++] = propSolid_[k]; } props.resize(w); propSolid_.resize(w); finishGrid(); }
+    for (auto& [n, v] : spots) for (auto& q : v) { vec3 b = q.pos; float bd = 1e9f; bool reach = map != 0; for (int j = -5; j <= 5; j++) for (int i = -5; i <= 5; i++) { vec3 c(floorf(q.pos.x) + i + .5f, 0, floorf(q.pos.z) + j + .5f); int gi = (int)c.x - X0 - (c.x < 0), gj = (int)c.z - Z0 - (c.z < 0); if (gi < 0 || gj < 0 || gi >= GX || gj >= GZ || !cost_[gj * GX + gi] || cost_[gj * GX + gi] > 2 || (reach && flowDist({c.x, 0, c.z}, GOAL) > 5e4f)) continue; float g = ground(c.x, c.z, q.pos.y + .3f, .3f), d = length(vec3(c.x - q.pos.x, (g - q.pos.y) * 4, c.z - q.pos.z)); if (d < bd) { bd = d; b = {c.x, g, c.z}; } } q.pos = b; } // Orte auf freien Boden ruecken
 }
 void World::pier() {
     const float H = HALF; const vec3 rust{.23f, .075f, .04f}, teal{.035f, .15f, .15f}, ochre{.32f, .19f, .045f}, slate{.10f, .13f, .17f}, moss{.09f, .13f, .07f}, white{.33f, .34f, .33f};
@@ -215,15 +218,15 @@ void World::addSolid(uint32_t k) {
 void World::finishGrid() {
     grid_.assign(TX * TZ, {}); for (uint32_t k = 0; k < s_.size(); k++) addSolid(k); seen_.assign(s_.size() + 256, 0);
     cost_.assign(GX * GZ, 1); edge_.assign(GX * GZ, 0); auto& fl = flr_; fl.assign(GX * GZ, 0);
-    for (int j = 0; j < GZ; j++) for (int i = 0; i < GX; i++) { float wx = i + X0 + .5f, wz = j + Z0 + .5f, b = map && (wx < bounds.x || wx > bounds.z || wz < bounds.y || wz > bounds.w) ? -9.f : base(wx, wz); fl[j * GX + i] = b; if (b < -1 || i < 14 || i > GX - 15) cost_[j * GX + i] = 0; }
+    for (int j = 0; j < GZ; j++) for (int i = 0; i < GX; i++) { float wx = i + X0 + .5f, wz = j + Z0 + .5f, b = map && (wx < bounds.x || wx > bounds.z || wz < bounds.y || wz > bounds.w) ? -9.f : base(wx, wz); fl[j * GX + i] = b; if (b < -8 || (map != 4 && b < -1 && b > -3) || i < 14 || i > GX - 15) cost_[j * GX + i] = 0; }
     auto cells = [&](float lo, float hi, float off, int o0, int n, int& a, int& b) { a = std::max(0, (int)ceilf(lo - o0 - off)); b = std::min(n - 1, (int)floorf(hi - o0 - off)); };
     for (auto& s : s_) { if (s.hi.y < -50 || s.terrace) continue; int i0, i1, j0, j1; cells(s.lo.x - .42f, s.hi.x + .42f, .5f, X0, GX, i0, i1); cells(s.lo.z - .42f, s.hi.z + .42f, .5f, Z0, GZ, j0, j1);
         for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { uint8_t& c = cost_[j * GX + i]; float f = fl[j * GX + i]; if (s.lo.y >= f + 1.4f || s.hi.y <= f + .02f) continue; if (s.hi.y > f + 1.3f) c = 0; else if (c) c = std::max<uint8_t>(c, s.hi.y > f + .4f ? 5 : 2); }
         if (s.hi.y - s.lo.y < .3f) continue; // duenne Hindernisse genau zwischen zwei Zellen
         for (int e = 0; e < 2; e++) { cells(s.lo.x - .36f, s.hi.x + .36f, e ? .5f : 1.f, X0, GX, i0, i1); cells(s.lo.z - .36f, s.hi.z + .36f, e ? 1.f : .5f, Z0, GZ, j0, j1); for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { float f = fl[j * GX + i]; if (s.lo.y < f + 1.4f && s.hi.y > f + .75f && !(s.walk && s.hi.y < f + 1.3f)) edge_[j * GX + i] |= 1 << e; } } }
-    auto& g = fld_[GOAL]; g.x0 = X0; g.z0 = Z0; g.w = GX; g.h = GZ; g.d.assign(GX * GZ, 1e9f); for (int i = 0; i < 4; i++) { fld_[i].w = fld_[i].h = WIN; fld_[i].x0 = -WIN / 2; fld_[i].z0 = -WIN / 2; fld_[i].d.assign(WIN * WIN, 1e9f); }
+    auto& g = fld_[GOAL]; g.last = -1; g.x0 = X0; g.z0 = Z0; g.w = GX; g.h = GZ; g.d.assign(GX * GZ, 1e9f); for (int i = 0; i < 4; i++) { fld_[i].w = fld_[i].h = WIN; fld_[i].x0 = -WIN / 2; fld_[i].z0 = -WIN / 2; fld_[i].d.assign(WIN * WIN, 1e9f); }
 }
-vec3 World::carHalf(int k) { const vec3 h[5] = {{.92f, .74f, 2.25f}, {.93f, .80f, 2.35f}, {1.0f, 1.12f, 2.6f}, {.92f, .74f, 2.25f}, {1.05f, 1.28f, 2.85f}}; return h[k]; }
+vec3 World::carHalf(int k) { const vec3 h[8] = {{.92f, .74f, 2.25f}, {.93f, .80f, 2.35f}, {1.0f, 1.12f, 2.6f}, {.92f, .74f, 2.25f}, {1.05f, 1.28f, 2.85f}, {1.1f, .95f, 2.4f}, {1.25f, 1.5f, 3.6f}, {1.42f, 1.2f, 3.45f}}; return h[k]; }
 void World::placeCar(int i, vec3 p, float yaw, bool on) {
     auto& c = cars[i]; c.pos = p; c.yaw = yaw; vec3 h = carHalf(c.kind); float cc = fabsf(cosf(yaw)), ss = fabsf(sinf(yaw)); vec3 e(h.x * cc + h.z * ss, 0, h.x * ss + h.z * cc); if (cc > .1f && ss > .1f) e *= .86f;
     if (c.solid < 0) { c.solid = (int)s_.size(); s_.push_back({}); } uint32_t k = (uint32_t)c.solid; if (!grid_.empty()) for (auto& t : grid_) { auto it = std::find(t.begin(), t.end(), k); if (it != t.end()) t.erase(it); }
@@ -264,8 +267,8 @@ float World::push(vec3& p, float r, float height, float step, bool player) const
         if (d2 > 1e-8f) { float d = sqrtf(d2), m = (r - d) / d; p.x += dx * m; p.z += dz * m; }
         else { float e[4] = {p.x - s.lo.x, s.hi.x - p.x, p.z - s.lo.z, s.hi.z - p.z}; int m = 0; for (int q = 1; q < 4; q++) if (e[q] < e[m]) m = q; if (m == 0) p.x = s.lo.x - r; else if (m == 1) p.x = s.hi.x + r; else if (m == 2) p.z = s.lo.z - r; else p.z = s.hi.z + r; }
     }
-    if (player && base(p.x, p.z) < -1) { // Ufer: nicht ins Wasser laufen
-        for (float q = .1f; q < 4; q += .1f) { bool ok = false; for (int k = 0; k < 16 && !ok; k++) { float a = k * PI / 8, x = p.x + cosf(a) * q, z = p.z + sinf(a) * q; if (base(x, z) > -1) { p.x = x; p.z = z; ok = true; } } if (ok) break; } } if (player) { p.x = clampf(p.x, bounds.x + .5f, bounds.z - .5f); p.z = clampf(p.z, bounds.y + .5f, bounds.w - .5f); }
+    if (player && wet(p.x, p.z)) { // Ufer: nicht ins Wasser laufen
+        for (float q = .1f; q < 4; q += .1f) { bool ok = false; for (int k = 0; k < 16 && !ok; k++) { float a = k * PI / 8, x = p.x + cosf(a) * q, z = p.z + sinf(a) * q; if (!wet(x, z)) { p.x = x; p.z = z; ok = true; } } if (ok) break; } } if (player) { p.x = clampf(p.x, bounds.x + .5f, bounds.z - .5f); p.z = clampf(p.z, bounds.y + .5f, bounds.w - .5f); }
     return climb;
 }
 void World::block(int i, bool on) { if (barrSolid_[i] < 0) return; auto& s = s_[barrSolid_[i]]; s.lo.y = on ? 0.f : -90.f; s.hi.y = on ? 1.85f : -88.f; }

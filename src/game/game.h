@@ -1,5 +1,6 @@
 // Spielablauf von NACHTFLUT: Kampagne mit Auftraegen, Endlosmodus, Spieler, Waffen, Laden und HUD.
 #pragma once
+#include <map>
 #include "../engine/platform.h"
 #include "../engine/renderer.h"
 #include "../engine/spatial_audio.h"
@@ -76,7 +77,7 @@ private:
     bool droneOn_ = false, crateOn_ = false; float droneT_ = 0; vec3 dronePos_, droneVel_, cratePos_; float crateY_ = 0; int shopSel_ = 0;
     float flashT_ = 6, lightning_ = 0, thunderT_ = -1, shake_ = 0, beam_ = 0, dawn_ = 0, day_ = 1, combat_ = 0; std::wstring msg_, msg2_; float msgT_ = 0; std::vector<Particle> parts_; std::vector<std::pair<std::wstring, float>> pops_;
     bool debug_ = false; float fps_ = 60, hitGrace_ = 0; bool click_ = false; bool botBack_ = false; int botStrafe_ = 1, botBuy_ = -1; float botT_ = 0, botFlow_ = 0, botStuck_ = 0; vec3 botLast_;
-    GpuMesh mDrone_, mRotor_, mCrate_, mTurB_, mTurH_, mCase_, mShell_, mBoat_, mRocket_;
+    GpuMesh mDrone_, mRotor_, mCrate_, mTurB_, mTurH_, mCase_, mShell_, mBoat_, mRocket_; std::map<int, std::pair<GpuMesh, GpuMesh>> carMesh_; float smokeT_ = 0;
     Sound sGun_[4][3], sBoom_, sGrowl_[8], sAtk_[4], sDeath_[5], sScream_, sStep_[4], sWet_[4], sClick_, sDry_, sHit_[3], sHurt_, sPick_, sHorn_, sThunder_[2], sHeart_, sHum_, sDrone_, sRain_, sWaves_, sPad_, sPulse_, sSwish_, sRadio_;
     VoiceId vRain_ = 0, vPad_ = 0, vPulse_ = 0, vHum_ = 0, vWaves_[2]{}, vDrone_ = 0, vBoat_ = 0; vec3 lisVel_;
 };

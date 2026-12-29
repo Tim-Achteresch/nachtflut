@@ -106,7 +106,7 @@ void World::complexe(float x0, float z0, float w, float d, int floors, int mat, 
 }
 // ---------------------------------------------------------------- Stadt
 void World::parkCar(float x, float z, float yaw, int kind, int seed, bool wreck) {
-    static const vec3 C[] = {{.34f, .035f, .03f}, {.03f, .07f, .20f}, {.42f, .43f, .44f}, {.03f, .032f, .035f}, {.55f, .55f, .53f}, {.05f, .16f, .10f}, {.30f, .24f, .12f}, {.16f, .17f, .19f}}; Car c; c.kind = kind; c.color = kind == 3 ? vec3(.5f, .52f, .54f) : kind == 4 ? vec3(.62f, .62f, .6f) : C[seed % 8]; c.wreck = wreck; c.loot = seed % 5; c.yaw = yaw; c.pos = {x, 0, z}; cars.push_back(c); placeCar((int)cars.size() - 1, c.pos, yaw, true);
+    static const vec3 C[] = {{.34f, .035f, .03f}, {.03f, .07f, .20f}, {.42f, .43f, .44f}, {.03f, .032f, .035f}, {.55f, .55f, .53f}, {.05f, .16f, .10f}, {.30f, .24f, .12f}, {.16f, .17f, .19f}}; Car c; c.kind = kind; c.color = kind == 3 ? vec3(.5f, .52f, .54f) : kind == 4 ? vec3(.62f, .62f, .6f) : C[seed % 8]; c.wreck = wreck; c.loot = seed % 5; c.tint = seed & 7; c.yaw = yaw; c.pos = {x, map ? base(x, z) : 0, z}; cars.push_back(c); placeCar((int)cars.size() - 1, c.pos, yaw, true);
 }
 static const vec3 WHITE{.95f, .94f, .92f};
 void World::block(int t, float x, float z, int seed) {
