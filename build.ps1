@@ -8,7 +8,28 @@ $vs = & $vsw -latest -products * -requires Microsoft.VisualStudio.Component.VC.T
 New-Item -ItemType Directory -Force build, dist | Out-Null
 $opt = if ($Debug) { '/Od /Zi /MTd' } else { '/O2 /MT /DNDEBUG' }
 # Programmsymbol einbinden
-Set-Content build\app.rc "1 ICON `"assets/nachtflut.ico`"" -Encoding ascii
+$ver = [regex]::Match([IO.File]::ReadAllText("$PSScriptRoot\CHANGELOG.md"), '(?m)^## (\d+)\.(\d+)\.(\d+)'); $v4 = "$($ver.Groups[1]),$($ver.Groups[2]),$($ver.Groups[3]),0"; $vs3 = "$($ver.Groups[1]).$($ver.Groups[2]).$($ver.Groups[3])"
+@"
+1 ICON "assets/nachtflut.ico"
+1 VERSIONINFO
+FILEVERSION $v4
+PRODUCTVERSION $v4
+FILEOS 0x40004
+FILETYPE 1
+{
+ BLOCK "StringFileInfo" { BLOCK "040704B0" {
+  VALUE "CompanyName", "Tim Achteresch"
+  VALUE "FileDescription", "NACHTFLUT"
+  VALUE "FileVersion", "$vs3"
+  VALUE "InternalName", "Nachtflut"
+  VALUE "LegalCopyright", "Tim Achteresch"
+  VALUE "OriginalFilename", "Nachtflut.exe"
+  VALUE "ProductName", "NACHTFLUT"
+  VALUE "ProductVersion", "$vs3"
+ } }
+ BLOCK "VarFileInfo" { VALUE "Translation", 0x407, 1200 }
+}
+"@ | Set-Content build\app.rc -Encoding ascii
 # Nur geaenderte Dateien uebersetzen: juengstes Datum der Quelle samt eingebundener Header gegen die Objektdatei
 $stamp = @{}
 function Get-SourceStamp($file) {

@@ -6,10 +6,12 @@ Ein Ego-Survival-Shooter für Windows mit eigener C++-Engine. Die Stadt Brackhav
 
 ## Herunterladen und starten
 
-1. Unter [Releases](https://github.com/Tim-Achteresch/nachtflut/releases) die neueste ZIP-Datei laden und entpacken.
-2. `Nachtflut.exe` starten. `OpenAL32.dll` und der Ordner `assets` müssen daneben liegen.
+1. Unter [Releases](https://github.com/Tim-Achteresch/nachtflut/releases/latest) die Datei `Nachtflut-Setup-….exe` laden.
+2. Doppelklick, dem Installationsmenü folgen, fertig. Administratorrechte sind nicht nötig, ein vorhandener Spielstand bleibt erhalten.
 
-Benötigt Windows 10/11 und eine Grafikkarte mit OpenGL 4.5. Kopfhörer empfohlen. Das Programm ist nicht signiert, Windows kann deshalb beim ersten Start warnen.
+Entfernen lässt sich das Spiel wie jedes Programm in den Windows-Einstellungen unter „Apps".
+
+Benötigt Windows 10/11 und eine Grafikkarte mit OpenGL 4.5. Kopfhörer empfohlen. Die Dateien sind von Tim Achteresch signiert, aber mit einem selbst erstellten Zertifikat. Windows kennt es nicht und kann deshalb vor dem ersten Start warnen.
 
 Beim ersten Start packt das Spiel seine Texturen (etwa 700 MB in `%LOCALAPPDATA%\Nachtflut\texturen`). Das dauert einmalig länger, danach geht es in wenigen Sekunden.
 
@@ -67,6 +69,10 @@ Visual Studio Build Tools 2022 mit C++ installieren, dann:
     powershell -ExecutionPolicy Bypass -File build.ps1
 
 Das SDK der Epic Online Services gehört nicht zum Projekt. Ohne es entsteht eine Fassung nur mit direkter Verbindung. Mit eigenem Epic-Entwicklerkonto: `SDK` und `ThirdPartyNotices` aus dem C SDK nach `third_party/eos` legen und dort `keys.h` mit `EOS_PRODUCT`, `EOS_SANDBOX`, `EOS_DEPLOY`, `EOS_CLIENT` und `EOS_SECRET` anlegen.
+
+Installationsdatei bauen (mit [Inno Setup 6.7](https://jrsoftware.org/isinfo.php)):
+
+    powershell -ExecutionPolicy Bypass -File tools\setup\setup.ps1 -Inno <Ordner von Inno Setup>
 
 ## Aufbau
 

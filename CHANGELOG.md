@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.1.1 (29.12.2026)
+
+**Neu**
+- Eine einzige Installationsdatei mit Menü: Sie richtet alles ein, legt Startmenü- und Desktop-Symbol an und lässt sich über Windows wieder entfernen
+- Ein vorhandener Spielstand bleibt beim Installieren erhalten
+- Spiel und Installationsdatei nennen den Hersteller und sind signiert (selbst erstelltes Zertifikat)
+
 ## 2.1.0 (29.12.2026)
 
 **Neu**
