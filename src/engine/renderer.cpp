@@ -7,7 +7,7 @@
 namespace {
 struct FrameUbo {
     mat4 view, proj, viewProj, invViewProj, moonVP, flashVP;
-    vec4 camPos, moonDir, moonCol, ambCol, flashPos, flashDir, screen, misc, beamPos, post, roomLo[12], roomHi[12], lightPos[40], lightCol[40];
+    vec4 camPos, moonDir, moonCol, ambCol, flashPos, flashDir, screen, misc, beamPos, post, atmo, roomLo[12], roomHi[12], lightPos[40], lightCol[40];
 };
 constexpr int MOON = 3072, FLASH = 1536;
 }
@@ -160,11 +160,11 @@ void Renderer::render(const Scene& s) {
     vec3 fu = fabsf(s.flashDir.y) > .95f ? vec3(1, 0, 0) : vec3(0, 1, 0);
     f.flashVP = perspective(rad(64), 1, .12f, 60) * lookAt(s.flashPos, s.flashPos + s.flashDir, fu);
     f.camPos = vec4(s.camPos, s.time); f.moonDir = vec4(md, s.dawn);
-    f.moonCol = vec4(mix(mix(vec3(.34f, .44f, .58f), vec3(.95f, .62f, .40f), s.dawn), vec3(1.55f, 1.46f, 1.30f), s.day), s.lightning);
-    f.ambCol = vec4(mix(mix(vec3(.050f, .066f, .086f), vec3(.21f, .19f, .19f), s.dawn), vec3(.52f, .56f, .60f), s.day) + vec3(.10f, .125f, .16f) * s.lightning, s.fog);
+    f.moonCol = vec4(mix(mix(vec3(.34f, .44f, .58f), vec3(.95f, .62f, .40f), s.dawn), s.sunCol, s.day), s.lightning);
+    f.ambCol = vec4(mix(mix(vec3(.050f, .066f, .086f), vec3(.21f, .19f, .19f), s.dawn), s.skyAmb, s.day) + vec3(.10f, .125f, .16f) * s.lightning, s.fog);
     f.flashPos = vec4(s.flashPos, s.flash); f.flashDir = vec4(s.flashDir, 0); f.screen = vec4((float)w_, (float)h_, 1.f / w_, 1.f / h_);
     int nl = std::min<int>(40, (int)s.lights.size()); f.misc = vec4((float)nl, s.beamAngle, s.hurt, float(frame_ % 64));
-    f.beamPos = vec4(s.beamPos, s.beam); f.post = vec4(s.fade, s.stun, s.desat, s.day); for (int i = 0; i < 12; i++) { bool on = i < (int)s.rooms.size(); f.roomLo[i] = on ? vec4(s.rooms[i].first, 1) : vec4(1e6f, 1e6f, 1e6f, 0); f.roomHi[i] = on ? vec4(s.rooms[i].second, 1) : vec4(-1e6f, -1e6f, -1e6f, 0); }
+    f.beamPos = vec4(s.beamPos, s.beam); f.post = vec4(s.fade, s.stun, s.desat, s.day); f.atmo = s.atmo; for (int i = 0; i < 12; i++) { bool on = i < (int)s.rooms.size(); f.roomLo[i] = on ? vec4(s.rooms[i].first, 1) : vec4(1e6f, 1e6f, 1e6f, 0); f.roomHi[i] = on ? vec4(s.rooms[i].second, 1) : vec4(-1e6f, -1e6f, -1e6f, 0); }
     for (int i = 0; i < nl; i++) { f.lightPos[i] = vec4(s.lights[i].pos, s.lights[i].radius); f.lightCol[i] = vec4(s.lights[i].color, 0); }
     glNamedBufferData(ubo_, sizeof f, &f, GL_STREAM_DRAW); glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo_);
     if (!s.skins.empty()) glNamedBufferData(ssbo_, s.skins.size() * sizeof(vec4), s.skins.data(), GL_STREAM_DRAW);

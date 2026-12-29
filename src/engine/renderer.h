@@ -22,7 +22,7 @@ struct Scene {
     float dawn = 0, lightning = 0, fog = .03f, exposure = 1;
     vec3 flashPos, flashDir{0, 0, -1}; float flash = 0;
     vec3 beamPos; float beamAngle = 0, beam = 0;
-    float hurt = 0, stun = 0, desat = 0, fade = 0;
+    vec4 atmo; vec3 sunCol{1.55f, 1.46f, 1.30f}, skyAmb{.52f, .56f, .60f}; float hurt = 0, stun = 0, desat = 0, fade = 0;
     bool rain = true; float viewDist = 260, detail = 1; // Sichtweite, Grenze fuer kleine Objekte
     std::vector<PointLight> lights;
     std::vector<DrawItem> items;

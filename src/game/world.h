@@ -7,7 +7,7 @@
 #include <map>
 #include <vector>
 
-struct Solid { vec3 lo, hi; int mat; float absorbDb; bool walk = true; }; // absorbDb: Schalldaempfung
+struct Solid { vec3 lo, hi; int mat; float absorbDb; bool walk = true, terrace = false, rail = false; }; // absorbDb: Schalldaempfung
 struct RayHit { float t; vec3 n; int mat; };
 
 class World {
@@ -18,9 +18,10 @@ public:
     static constexpr int TX = GX / 4, TZ = GZ / 4, WIN = 176;      // Kollisionskacheln, Fenster der Flussfelder
     static constexpr int GOAL = 4;                                 // Feld 0..3: Spieler, 4: Auftragsziel ueber die ganze Welt
     static constexpr float DECK = 3.2f, SHIPZ = 112, ISLZ = 390;   // Fregatte und Insel
-    void build();
+    int map = 0; const wchar_t* mapName = L"Brackhaven"; vec4 atmo, bounds; vec3 sun, sunCol, skyAmb; float fogDay = .0155f; // atmo: x klarer Himmel, y Schnee, z Staub
+    void build(int map = 0);
     void freeMesh() { b_.d = {}; }
-    static float base(float x, float z);                           // Hoehe des Untergrunds ohne Bauteile, -2.2 ist Wasser
+    float base(float x, float z) const;                           // Hoehe des Untergrunds ohne Bauteile, -2.2 ist Wasser
     bool walkable(vec3 p) const { int i = (int)floorf(p.x) - X0, j = (int)floorf(p.z) - Z0; return i >= 0 && j >= 0 && i < GX && j < GZ && cost_[j * GX + i]; }
     float flowDist(vec3 p, int field) const;
     const MeshData<Vertex>& mesh() const { return b_.d; }
@@ -81,6 +82,9 @@ private:
     void sign(const Loc& L, float u, float y, const char* text, float size, vec3 col, vec3 back);
     void tower(float x0, float z0, float w, float d, int floors, int mat, vec3 col, int front, int room, const char* name, int seed);
     void complexe(float x0, float z0, float w, float d, int floors, int mat, vec3 col, int front, std::vector<int> frontRooms, std::vector<int> backRooms, const char* name, int seed, float y = 0, float C = 3.2f);
+    void temple(); void fortress(); void winter(); void terrace(float x0, float z0, float x1, float z1, float y, int side, vec3 sc, int top, vec3 tc); void ground2(float x0, float z0, float x1, float z1, float y, int m, vec3 c); void stairs(float x0, float z0, float x1, float z1, float y0, float y1, bool ax, int m, vec3 c, bool cheeks = true);
+    void makeBench(float x, float y, float z, float yaw); void tree(float x, float y, float z, float sc, vec3 tint); void tent(float x, float y, float z, vec3 c, Rng& r); void pagoda(float x0, float z0, float w, float d, float y, float h, float ov, vec3 trim); void torii(float x, float y, float z, float s); void lantern(float x, float y, float z); void hills(float r0, float r1, float h, int m, vec3 c, int seed, bool south); void watchtower(float x, float y, float z); void hedge(float x0, float z0, float x1, float z1, float y, int n, int seed);
+    struct Plat { float x0, z0, x1, z1, y0, y1; int axis; }; std::vector<Plat> plat_; std::vector<float> flr_; float waterZ_ = 1e9f; void pier();
     void city(); void block(int type, float x, float z, int seed); void airfield(); void ship(); void island(); void ground(); void backdrop(); void parkCar(float x, float z, float yaw, int kind, int seed, bool wreck = false);
     void addSolid(uint32_t k); void finishGrid(); std::vector<vec3> doors_; std::vector<std::pair<vec3, vec3>> taken_; mutable std::vector<uint32_t> seen_; mutable uint32_t stamp_ = 0;
 };

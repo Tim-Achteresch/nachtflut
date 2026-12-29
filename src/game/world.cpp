@@ -5,7 +5,8 @@
 const std::vector<uint32_t>& World::near_(float x, float z) const {
     int i = (int)clampf((x - X0) / 4, 0, TX - 1), j = (int)clampf((z - Z0) / 4, 0, TZ - 1); return grid_[j * TX + i];
 }
-float World::base(float x, float z) { // Hafenbecken, Schiffsdeck, Insel
+float World::base(float x, float z) const { // Hafenbecken, Schiffsdeck, Insel, Terrassen
+    if (map) { float b = z > waterZ_ ? -2.2f : 0; for (auto& p : plat_) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) b = std::max(b, p.axis == 0 ? p.y1 : mix(p.y0, p.y1, p.axis == 1 ? (x - p.x0) / (p.x1 - p.x0) : (z - p.z0) / (p.z1 - p.z0))); return b; }
     if (z <= QUAY + .4f) return z > QUAY - .7f && fabsf(x) < 60 ? .16f : 0;
     float dz = fabsf(z - SHIPZ); if (dz < 8 && x > -62 && x < 62) { float h = x < 26 ? 8.f : 8.f * sqrtf(std::max(0.f, 1 - (x - 26) * (x - 26) / (36.f * 36.f))); if (dz < h) return DECK; }
     float ex = x / 92, ez = (z - ISLZ) / 66; if (ex * ex + ez * ez < 1) return 0;
@@ -151,7 +152,13 @@ void World::street() {
     for (int i = 0; i < 3; i++) { vec3 q = barricades[i].pos; barrSolid_[i] = (int)s_.size(); s_.push_back({q - vec3(1.5f, 0, .9f), q + vec3(1.5f, 1.85f, .9f), M_METAL, 6, false}); }
     ammo = {{{-13.2f, .16f, -15.6f}, 0}, {{12, .16f, -11}, 1}, {{-24.6f, .16f, -31.4f}, 1}, {{25.8f, .16f, -15.4f}, 0}, {{-19, 0, 1.6f}, 0}, {{24, 0, 18.5f}, 1}, {{4, 0, 33}, 0}};
 }
-void World::build() {
+void World::build(int m) {
+    map = m; b_.d = {}; b_.xf = mat4(); s_.clear(); spawns.clear(); lamps.clear(); props.clear(); rooms.clear(); spots.clear(); cars.clear(); zones.clear(); foots.clear(); plat_.clear(); grid_.clear(); radioParts.clear(); meds.clear(); cans.clear(); barricades.clear(); ammo.clear(); waterZ_ = 1e9f; for (int& k : barrSolid_) k = -1;
+    if (m == 1) temple(); else if (m == 2) fortress(); else if (m == 3) winter(); else { mapName = L"Brackhaven"; atmo = {}; sun = normalize(vec3(-.42f, .62f, .55f)); sunCol = {1.55f, 1.46f, 1.30f}; skyAmb = {.52f, .56f, .60f}; fogDay = .0115f; bounds = {-242, -446, 242, 480}; pier(); }
+    finishGrid();
+    for (auto& [n, v] : spots) for (auto& q : v) { vec3 b = q.pos; float bd = 1e9f; for (int j = -5; j <= 5; j++) for (int i = -5; i <= 5; i++) { vec3 c(floorf(q.pos.x) + i + .5f, 0, floorf(q.pos.z) + j + .5f); int gi = (int)c.x - X0 - (c.x < 0), gj = (int)c.z - Z0 - (c.z < 0); if (gi < 0 || gj < 0 || gi >= GX || gj >= GZ || cost_[gj * GX + gi] != 1) continue; float g = ground(c.x, c.z, q.pos.y + .3f, .3f), d = length(vec3(c.x - q.pos.x, (g - q.pos.y) * 4, c.z - q.pos.z)); if (d < bd) { bd = d; b = {c.x, g, c.z}; } } q.pos = b; } // Orte auf freien Boden ruecken
+}
+void World::pier() {
     const float H = HALF; const vec3 rust{.23f, .075f, .04f}, teal{.035f, .15f, .15f}, ochre{.32f, .19f, .045f}, slate{.10f, .13f, .17f}, moss{.09f, .13f, .07f}, white{.33f, .34f, .33f};
     // Boden, in Kacheln unterteilt
     b_.use(M_ASPHALT, {.062f, .064f, .067f}); for (int z = -8; z < 6; z++) for (int x = -8; x < 8; x++) { float a = x * 7.5f, c = z * 7.5f; b_.quad({a, 0, c}, {a, 0, c + 7.5f}, {a + 7.5f, 0, c + 7.5f}, {a + 7.5f, 0, c}); }
@@ -199,7 +206,7 @@ void World::build() {
     vec3 L(beacon.x, 0, beacon.z); b_.use(M_CONCRETE, {.2f, .2f, .19f}).cyl(L + vec3(0, -3, 0), L + vec3(0, .8f, 0), 6.5f, 5.8f, 24); for (int k = 0; k < 5; k++) b_.use(M_CONCRETE, k & 1 ? vec3(.30f, .05f, .04f) : vec3(.42f, .42f, .40f)).cyl(L + vec3(0, .8f + k * 4.2f, 0), L + vec3(0, 5.f + k * 4.2f, 0), 2.7f - k * .2f, 2.5f - k * .2f, 28, false);
     b_.use(M_METAL, {.08f, .08f, .08f}).cyl(L + vec3(0, 21.8f, 0), L + vec3(0, 22.2f, 0), 2.5f, 2.5f, 24); b_.cyl(L + vec3(0, 24.8f, 0), L + vec3(0, 26.6f, 0), 1.6f, .1f, 20); b_.use(M_EMISSIVE, {9, 7.6f, 5.2f}).cyl(L + vec3(0, 22.4f, 0), L + vec3(0, 24.4f, 0), .55f, .55f, 14); b_.use(M_METAL, {.08f, .08f, .08f}); for (int k = 0; k < 8; k++) { float a = k * PI / 4; vec3 r(cosf(a) * 1.35f, 0, sinf(a) * 1.35f); b_.cyl(L + r + vec3(0, 22.2f, 0), L + r + vec3(0, 24.9f, 0), .05f, .05f, 6); }
     // Silhouetten: Frachter auf Reede, Stadt im Norden
-    city(); airfield(); ship(); island(); backdrop(); finishGrid();
+    city(); airfield(); ship(); island(); backdrop();
 }
 void World::addSolid(uint32_t k) {
     auto& s = s_[k]; int i0 = std::max(0, (int)floorf((s.lo.x - 1.5f - X0) / 4)), i1 = std::min(TX - 1, (int)floorf((s.hi.x + 1.5f - X0) / 4)), j0 = std::max(0, (int)floorf((s.lo.z - 1.5f - Z0) / 4)), j1 = std::min(TZ - 1, (int)floorf((s.hi.z + 1.5f - Z0) / 4));
@@ -207,12 +214,12 @@ void World::addSolid(uint32_t k) {
 }
 void World::finishGrid() {
     grid_.assign(TX * TZ, {}); for (uint32_t k = 0; k < s_.size(); k++) addSolid(k); seen_.assign(s_.size() + 256, 0);
-    cost_.assign(GX * GZ, 1); edge_.assign(GX * GZ, 0); std::vector<float> fl(GX * GZ);
-    for (int j = 0; j < GZ; j++) for (int i = 0; i < GX; i++) { float b = base(i + X0 + .5f, j + Z0 + .5f); fl[j * GX + i] = b; if (b < -1 || i < 14 || i > GX - 15) cost_[j * GX + i] = 0; }
+    cost_.assign(GX * GZ, 1); edge_.assign(GX * GZ, 0); auto& fl = flr_; fl.assign(GX * GZ, 0);
+    for (int j = 0; j < GZ; j++) for (int i = 0; i < GX; i++) { float wx = i + X0 + .5f, wz = j + Z0 + .5f, b = map && (wx < bounds.x || wx > bounds.z || wz < bounds.y || wz > bounds.w) ? -9.f : base(wx, wz); fl[j * GX + i] = b; if (b < -1 || i < 14 || i > GX - 15) cost_[j * GX + i] = 0; }
     auto cells = [&](float lo, float hi, float off, int o0, int n, int& a, int& b) { a = std::max(0, (int)ceilf(lo - o0 - off)); b = std::min(n - 1, (int)floorf(hi - o0 - off)); };
-    for (auto& s : s_) { if (s.hi.y < -50) continue; int i0, i1, j0, j1; cells(s.lo.x - .42f, s.hi.x + .42f, .5f, X0, GX, i0, i1); cells(s.lo.z - .42f, s.hi.z + .42f, .5f, Z0, GZ, j0, j1);
+    for (auto& s : s_) { if (s.hi.y < -50 || s.terrace) continue; int i0, i1, j0, j1; cells(s.lo.x - .42f, s.hi.x + .42f, .5f, X0, GX, i0, i1); cells(s.lo.z - .42f, s.hi.z + .42f, .5f, Z0, GZ, j0, j1);
         for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { uint8_t& c = cost_[j * GX + i]; float f = fl[j * GX + i]; if (s.lo.y >= f + 1.4f || s.hi.y <= f + .02f) continue; if (s.hi.y > f + 1.3f) c = 0; else if (c) c = std::max<uint8_t>(c, s.hi.y > f + .4f ? 5 : 2); }
-        if (s.hi.y - std::max(s.lo.y, 0.f) < .3f) continue; // duenne Hindernisse genau zwischen zwei Zellen
+        if (s.hi.y - s.lo.y < .3f) continue; // duenne Hindernisse genau zwischen zwei Zellen
         for (int e = 0; e < 2; e++) { cells(s.lo.x - .36f, s.hi.x + .36f, e ? .5f : 1.f, X0, GX, i0, i1); cells(s.lo.z - .36f, s.hi.z + .36f, e ? 1.f : .5f, Z0, GZ, j0, j1); for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { float f = fl[j * GX + i]; if (s.lo.y < f + 1.4f && s.hi.y > f + .75f && !(s.walk && s.hi.y < f + 1.3f)) edge_[j * GX + i] |= 1 << e; } } }
     auto& g = fld_[GOAL]; g.x0 = X0; g.z0 = Z0; g.w = GX; g.h = GZ; g.d.assign(GX * GZ, 1e9f); for (int i = 0; i < 4; i++) { fld_[i].w = fld_[i].h = WIN; fld_[i].x0 = -WIN / 2; fld_[i].z0 = -WIN / 2; fld_[i].d.assign(WIN * WIN, 1e9f); }
 }
@@ -251,31 +258,31 @@ float World::ground(float x, float z, float feet, float step) const {
 float World::push(vec3& p, float r, float height, float step, bool player) const {
     float climb = 0;
     for (int it = 0; it < 2; it++) for (auto k : near_(p.x, p.z)) {
-        auto& s = s_[k]; if (s.hi.y <= p.y + step || s.lo.y >= p.y + height) continue;
+        auto& s = s_[k]; if (s.hi.y <= p.y + step || s.lo.y >= p.y + height || (s.terrace && !s.walk)) continue;
         float cx = clampf(p.x, s.lo.x, s.hi.x), cz = clampf(p.z, s.lo.z, s.hi.z), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue;
         if (s.hi.y - p.y < 1.45f && s.walk) climb = std::max(climb, s.hi.y);
         if (d2 > 1e-8f) { float d = sqrtf(d2), m = (r - d) / d; p.x += dx * m; p.z += dz * m; }
         else { float e[4] = {p.x - s.lo.x, s.hi.x - p.x, p.z - s.lo.z, s.hi.z - p.z}; int m = 0; for (int q = 1; q < 4; q++) if (e[q] < e[m]) m = q; if (m == 0) p.x = s.lo.x - r; else if (m == 1) p.x = s.hi.x + r; else if (m == 2) p.z = s.lo.z - r; else p.z = s.hi.z + r; }
     }
     if (player && base(p.x, p.z) < -1) { // Ufer: nicht ins Wasser laufen
-        for (float q = .1f; q < 4; q += .1f) { bool ok = false; for (int k = 0; k < 16 && !ok; k++) { float a = k * PI / 8, x = p.x + cosf(a) * q, z = p.z + sinf(a) * q; if (base(x, z) > -1) { p.x = x; p.z = z; ok = true; } } if (ok) break; } } if (player) p.x = clampf(p.x, X0 + 14.f, X0 + GX - 14.f);
+        for (float q = .1f; q < 4; q += .1f) { bool ok = false; for (int k = 0; k < 16 && !ok; k++) { float a = k * PI / 8, x = p.x + cosf(a) * q, z = p.z + sinf(a) * q; if (base(x, z) > -1) { p.x = x; p.z = z; ok = true; } } if (ok) break; } } if (player) { p.x = clampf(p.x, bounds.x + .5f, bounds.z - .5f); p.z = clampf(p.z, bounds.y + .5f, bounds.w - .5f); }
     return climb;
 }
-void World::block(int i, bool on) { auto& s = s_[barrSolid_[i]]; s.lo.y = on ? 0.f : -90.f; s.hi.y = on ? 1.85f : -88.f; }
+void World::block(int i, bool on) { if (barrSolid_[i] < 0) return; auto& s = s_[barrSolid_[i]]; s.lo.y = on ? 0.f : -90.f; s.hi.y = on ? 1.85f : -88.f; }
 void World::flowTo(vec3 t, int fi) {
     Field& F = fld_[fi]; int gi = (int)clampf(floorf(t.x) - X0, 0, GX - 1), gj = (int)clampf(floorf(t.z) - Z0, 0, GZ - 1); if (fi == GOAL) { if (F.last == gj * GX + gi) return; F.last = gj * GX + gi; } else { F.x0 = clampf(floorf(t.x) - WIN / 2, X0, X0 + GX - WIN); F.z0 = clampf(floorf(t.z) - WIN / 2, Z0, Z0 + GZ - WIN); }
     const int W = F.w, H = F.h, ox = F.x0 - X0, oz = F.z0 - Z0; auto& dist = F.d; std::fill(dist.begin(), dist.end(), 1e9f); const uint8_t* cst = &cost_[oz * GX + ox]; const uint8_t* edg = &edge_[oz * GX + ox]; int ti = gi - ox, tj = gj - oz;
     using Q = std::pair<float, int>; static std::vector<Q> hp; hp.clear(); auto push = [&](float d, int k) { hp.push_back({d, k}); std::push_heap(hp.begin(), hp.end(), std::greater<Q>()); };
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { int a = ti + i, b = tj + j; if (a < 0 || b < 0 || a >= W || b >= H) continue; if (cst[b * GX + a] || (!i && !j)) { dist[b * W + a] = (i || j) ? 1.f : 0.f; push(dist[b * W + a], b * W + a); } }
-    auto E = [&](int x, int y) { return edg[y * GX + x]; };
+    auto E = [&](int x, int y) { return edg[y * GX + x]; }; const float* fl = &flr_[oz * GX + ox];
     while (!hp.empty()) {
         auto [d, k] = hp.front(); std::pop_heap(hp.begin(), hp.end(), std::greater<Q>()); hp.pop_back(); if (d > dist[k]) continue; int x = k % W, y = k / W;
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { if (!i && !j) continue; int a = x + i, b = y + j; if (a < 0 || b < 0 || a >= W || b >= H || !cst[b * GX + a]) continue; if ((!j && (E(std::min(x, a), y) & 1)) || (!i && (E(x, std::min(y, b)) & 2))) continue; if (i && j && ((E(std::min(x, a), y) & 1) || (E(std::min(x, a), b) & 1) || (E(x, std::min(y, b)) & 2) || (E(a, std::min(y, b)) & 2))) continue; if (i && j && (!cst[y * GX + a] || !cst[b * GX + x])) continue; float cc = cst[b * GX + a], n = d + (fi == GOAL && cc > 2 ? 400.f : cc) * (i && j ? 1.414f : 1.f); int m = b * W + a; if (n < dist[m]) { dist[m] = n; push(n, m); } }
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { if (!i && !j) continue; int a = x + i, b = y + j; if (a < 0 || b < 0 || a >= W || b >= H || !cst[b * GX + a]) continue; { float dh = fl[y * GX + x] - fl[b * GX + a]; if (dh > .75f || dh < -4.2f) continue; } if ((!j && (E(std::min(x, a), y) & 1)) || (!i && (E(x, std::min(y, b)) & 2))) continue; if (i && j && ((E(std::min(x, a), y) & 1) || (E(std::min(x, a), b) & 1) || (E(x, std::min(y, b)) & 2) || (E(a, std::min(y, b)) & 2))) continue; if (i && j && (!cst[y * GX + a] || !cst[b * GX + x])) continue; float cc = cst[b * GX + a], n = d + (fi == GOAL && cc > 2 ? 400.f : cc) * (i && j ? 1.414f : 1.f); int m = b * W + a; if (n < dist[m]) { dist[m] = n; push(n, m); } }
     }
 }
 float World::flowDist(vec3 p, int fi) const { const Field& F = fld_[fi]; int x = (int)floorf(p.x) - F.x0, y = (int)floorf(p.z) - F.z0; return x < 0 || y < 0 || x >= F.w || y >= F.h ? 1e9f : F.d[y * F.w + x]; }
 vec3 World::flow(vec3 p, int fi) const { const Field& F = fld_[fi]; auto& dist = F.d; const int W = F.w;
-    int x = (int)floorf(p.x) - F.x0, y = (int)floorf(p.z) - F.z0; if (x < 1 || y < 1 || x > W - 2 || y > F.h - 2) return {}; const uint8_t* edg = &edge_[(F.z0 - Z0) * GX + F.x0 - X0]; auto E = [&](int a, int b) { return edg[b * GX + a]; }; float best = dist[y * W + x]; vec3 r;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { int a = x + i, b = y + j; if ((!j && i && (E(std::min(x, a), y) & 1)) || (!i && j && (E(x, std::min(y, b)) & 2))) continue; if (i && j && ((E(std::min(x, a), y) & 1) || (E(std::min(x, a), b) & 1) || (E(x, std::min(y, b)) & 2) || (E(a, std::min(y, b)) & 2))) continue; if (i && j && (dist[y * W + a] > 1e8f || dist[b * W + x] > 1e8f)) continue; float d = dist[b * W + a]; if (d < best) { best = d; r = vec3(a + F.x0 + .5f - p.x, 0, b + F.z0 + .5f - p.z); } }
+    int x = (int)floorf(p.x) - F.x0, y = (int)floorf(p.z) - F.z0; if (x < 1 || y < 1 || x > W - 2 || y > F.h - 2) return {}; const uint8_t* edg = &edge_[(F.z0 - Z0) * GX + F.x0 - X0]; auto E = [&](int a, int b) { return edg[b * GX + a]; }; float best = dist[y * W + x]; vec3 r; const float* fl = &flr_[(F.z0 - Z0) * GX + F.x0 - X0];
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { int a = x + i, b = y + j; if ((!j && i && (E(std::min(x, a), y) & 1)) || (!i && j && (E(x, std::min(y, b)) & 2))) continue; if (i && j && ((E(std::min(x, a), y) & 1) || (E(std::min(x, a), b) & 1) || (E(x, std::min(y, b)) & 2) || (E(a, std::min(y, b)) & 2))) continue; if (i && j && (dist[y * W + a] > 1e8f || dist[b * W + x] > 1e8f)) continue; float d = dist[b * W + a]; if (d < best) { float dh = fl[b * GX + a] - fl[y * GX + x]; if (dh > .75f || dh < -4.2f) continue;  best = d; r = vec3(a + F.x0 + .5f - p.x, 0, b + F.z0 + .5f - p.z); } }
     return normalize(r);
 }

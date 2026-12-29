@@ -30,7 +30,7 @@ public:
     void init(Platform& p, Renderer& r, SpatialAudio& a, Ui& ui);
     void frame(float dt);
     bool quit = false, bot = false, headless = false; // bot: Selbsttest spielt automatisch
-    void startRun(int wave = 1);                      // Endlosmodus
+    void loadMap(int m); void startRun(int wave = 1, int map = 0);                      // Endlosmodus
     void startMission(int m, bool fresh);
     void setState(State s);
     State state() const { return st_; }
@@ -42,7 +42,7 @@ public:
     void debugShop(int sel) { shopSel_ = sel; }
     int mission() const { return mi_; } int goal() const { return goal_; } vec3 playerPos() const { return pos_; } const World& world() const { return world_; }
     std::string stats() const; float dayTest = -1; bool freeze = false; std::function<void(Scene&, const mat4&)> debugDraw;
-    Zombies zombies; ViewModel vm; Settings set; float botGod = 0;
+    Zombies zombies; ViewModel vm; Settings set; float botGod = 0; void setMap(int m) { loadMap(m); }
 private:
     struct Grenade { vec3 pos, vel; float t; };
     struct Rocket { vec3 pos, vel; float t; };
