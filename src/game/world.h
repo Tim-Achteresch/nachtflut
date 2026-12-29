@@ -50,7 +50,7 @@ public:
     const std::vector<Place>& at(const char* n) const { static const std::vector<Place> none{{{0, 0, 0}, 0}}; auto it = spots.find(n); return it == spots.end() ? none : it->second; }
     struct Car { vec3 pos; float yaw; int kind; vec3 color; int solid = -1; bool open = false, wreck = false; float alarm = 0; int loot = 0, tint = 0; }; // kind siehe vehicles.h
     std::vector<Car> cars; static vec3 carHalf(int kind); void parkCar(float x, float z, float yaw, int kind, int seed, bool wreck = false); void placeCar(int i, vec3 p, float yaw, bool on); // Kollision des Autos an- oder abmelden
-    struct Zone { const wchar_t* name; float x0, z0, x1, z1; }; std::vector<Zone> zones; const wchar_t* zoneName(vec3 p) const;
+    struct Zone { const wchar_t* name; float x0, z0, x1, z1; }; std::vector<Zone> zones; vec3 gate(const Zone& z) const { vec3 p{z.x0, 0, z.z0}; if (map || !walkable(p) || wet(p.x, p.z)) p = {(z.x0 + z.x1) / 2, 0, (z.z0 + z.z1) / 2}; p.y = base(p.x, p.z) + .2f; return p; } /* Anreisepunkt eines Viertels */ const wchar_t* zoneName(vec3 p) const;
     struct Foot { float x0, z0, x1, z1; int kind; }; std::vector<Foot> foots; // Grundrisse fuer die Karte: 0 geschlossen, 1 begehbar, 2 Park, 3 Strasse
     std::vector<Place> radioParts, meds, cans, barricades, ammo; Place bench, radio, console, start, boat; // Orte der Auftraege
 private:

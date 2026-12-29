@@ -36,6 +36,7 @@ constexpr int PIER = 2, MISSIONS = 18, CHAPTERS = 7; struct Chapter { const wcha
 class Game {
 public:
     struct MapRect { float x0, z0, x1, z1; int kind; };
+    struct Cheat { bool god = false, ammo = false, stamina = false, ghost = false, fly = false, stop = false, noSpawn = false; float speed = 1, jump = 1, time = 1, dmg = 1, day = -1; int crowd = 0; };
     enum class State { Menu, Play, Shop, Pause, Options, Dead, Win, Map, Brief, Pick, Skin, Lobby, Admin };
     void init(Platform& p, Renderer& r, SpatialAudio& a, Ui& ui);
     void frame(float dt);
@@ -50,7 +51,7 @@ public:
     void debugWeapon(int w) { wp_[w].owned = true; if (!wp_[w].ammo) wp_[w].ammo = wp_[w].mag; wp_[w].reserve = wp_[w].reserveMax; cur_ = w; swapT_ = 0; reload_ = -1; }
     void debugGoal() { nextGoal(); }
     void netFrame(float dt); void netStop(); void netHost(bool local); bool netJoin(const std::wstring& c, bool local); std::wstring netText() const; void debugDown() { hp_ = 1; damage(500, pos_); }
-    void openAdmin(); void startFree(int map); void debugAdmin(bool on, int tab) { admin_ = on; adminTab_ = tab; } void debugSpawn(int kind) { spawnCar(kind); }
+    Cheat& debugCheat() { return cheat_; } bool unlocked() const { return admin_; } bool freeMode() const { return free_; } float health() const { return hp_; } void debugTeleport(vec3 p) { teleport(p); } void openAdmin(); void startFree(int map); void debugAdmin(bool on, int tab) { admin_ = on; adminTab_ = tab; } void debugSpawn(int kind) { spawnCar(kind); }
     static void drawLoading(Ui& u, float W, float H, int map, float t, const std::wstring& what, float time, int tip); static void showLoading(Platform& p, Ui& u, int map, float t, const std::wstring& what, float time, int tip); std::function<void(float, const wchar_t*)> onLoad; // Fortschritt beim Start
     void debugShop(int sel) { shopSel_ = sel; }
     int mission() const { return mi_; } int goal() const { return goal_; } vec3 playerPos() const { return pos_; } World& world() { return world_; } bool driving() const { return drive_ >= 0; } void debugMap() { openMap(); } void debugPage(int p) { page_ = p; } int debugCar() const { return nearCar(); } const Mission& missionAt(int m) const { return missions_[m]; }
@@ -82,7 +83,7 @@ private:
     float rnd(float a, float b) { return rng_.range(a, b); } bool campaign() const { return mi_ >= 0; }
 
     // Admin-Menue und freies Spiel, Minimap, Ladebildschirm
-    struct Cheat { bool god = false, ammo = false, stamina = false, ghost = false, fly = false, stop = false, noSpawn = false; float speed = 1, jump = 1, time = 1, dmg = 1, day = -1; int crowd = 0; } cheat_;
+    Cheat cheat_;
     bool admin_ = false, free_ = false, agree_ = false, pwBad_ = false; std::wstring adminPw_; int adminTab_ = 0, adminCar_ = -1; float mapR_ = 46, hpShow_ = 1, freeT_ = 0;
     void spawnCar(int kind); void teleport(vec3 p); bool toggle(float x, float y, float w, const std::wstring& s, bool& v); bool chip(float x, float y, float w, const std::wstring& s, bool on, bool en = true); void adminScreen(); void updateFree(float dt); void noCheats();
     bool card(float x, float y, float w, float h, const char* img, const std::wstring& title, const std::wstring& sub, bool en, bool on = false); void mapData(); void minimap(float cx, float cy, float R, float k); void loadingPause(int map, float from, float sec);
